@@ -1,0 +1,36 @@
+# Vision (`window_capture.py`, `template_matcher.py`, `templates/`)
+
+The bot's "eyes": captures the game window and finds UI elements and units by template matching.
+
+## Window capture (`WindowCapture`)
+
+- Finds the window titled `WINDOW_NAME` ("Battle Nations") with `pygetwindow`, and takes the first match.
+- `capture()` screenshots the window region with `pyautogui` and returns a BGR `numpy` array. It raises `WindowCaptureError` if the window can't be found.
+- `get_window_region()` returns `(left, top, width, height)`, which is used to convert window-relative coordinates to screen coordinates when clicking.
+
+**Coordinate frame:** every coordinate in the project (`SKILL_COORDS`, `CENTER`, opener `coordinate` targets, match locations) is in pixels relative to the window's top-left corner, including the title bar. The game window is kept at a fixed size (1942×1256), and the hardcoded coordinates depend on it. They don't scale.
+
+## Template matching (`TemplateMatcher`)
+
+- Templates are loaded once, in grayscale, and cached. Screenshots are converted to grayscale before matching.
+- Matching uses OpenCV `TM_CCOEFF_NORMED`. A match counts if its score is ≥ the template's `threshold` in `config.TEMPLATES`.
+- `MatchResult.center` is the click point: the match center plus the template's optional `click_offset`. The offset exists for sprites whose clickable tile isn't under the template.
+
+| Method | Use |
+| :-- | :-- |
+| `match_template(screenshot, name, roi=None)` | Best single match, optionally limited to an `(x, y, w, h)` region |
+| `match_multiple(screenshot, name)` | All instances, de-duplicated with `cv2.groupRectangles` |
+| `match_whitelist(screenshot, names, multiple)` | Match only the given names (used for troops and enemies) |
+| `match_category` / `match_all_templates` | Used by the `test_matching.py` tool |
+| `draw_matches` | Annotate a screenshot for debugging |
+
+## Templates
+
+- Path: `templates/<category>/<name>.png`. The category is one of `battle`, `troops`, `enemies`.
+- A template file is only used if it's registered in `config.TEMPLATES` with its category and threshold.
+
+**Adding a template:**
+1. Run `python capture.py` and press `s` to save a window screenshot to `screenshots/`.
+2. Crop the element and save it under the right category folder.
+3. Register it in `config.TEMPLATES`.
+4. Check it with `python test_matching.py`: `t` matches all templates, `m` scans for troops and enemies, and `c` prints the cursor's window-relative coordinate. Annotated results are saved to `screenshots/`.

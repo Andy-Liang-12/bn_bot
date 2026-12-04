@@ -116,5 +116,13 @@
                 "type": "drag"
             }
         }
+    },
+    "samurai": {
+        "skills": {
+            "1": {
+                "cooldown": 6,
+                "type": "drag"
+            }
+        }
     }
 }

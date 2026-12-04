@@ -15,14 +15,17 @@
             "skill": "2",
             "target": "sw_warrior",
             "type": "template"
+        },
+        {
+            "troop": "samurai",
+            "skill": "1",
+            "target": "sw_striker",
+            "type": "template"
         }
     ],
     "troop_priority": [
         "heavy",
-        "nomad",
-        "drill",
-        "young_bigfoot",
-        "tk"
+        "samurai"
     ],
     "enemy_priority": [
         "sw_warrior",

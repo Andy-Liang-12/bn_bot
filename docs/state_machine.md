@@ -1,0 +1,78 @@
+# State Machine (`state_machine.py`)
+
+The bot's "brain". Each tick it takes a screenshot, decides which state the game is in from visible UI templates, and acts on that state. It keeps only the minimum internal state needed between ticks: troop positions, cooldowns, and turn flags.
+
+The game is unpredictable: animation times vary, and attacks can dodge or crit. So the bot never assumes an outcome. It confirms each step visually and re-scans the enemies every turn rather than tracking damage.
+
+## Main loop
+
+`BattleStateMachine.run()` finds the game window, starts a keyboard listener, then calls `step()` every `STATE_CHECK_INTERVAL` seconds until stopped. A session summary is printed on exit.
+
+| Key | Effect |
+| :-- | :-- |
+| `Esc` | Stop the bot |
+| `p` / `u` | Pause / resume (resume also restarts the run timer) |
+
+`step()` order:
+1. Capture the window.
+2. Run-timeout failsafe (see [Concede failsafe](#concede-failsafe)).
+3. `determine_state()` → `(state, match)`.
+4. Turn-start detection.
+5. On a state change: log it, reset battle state on `PRE_BATTLE`, confirm a pending cooldown on `ANIMATING`.
+6. Act on the current state.
+
+Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and the loop continues.
+
+## State detection
+
+`determine_state()` checks templates in priority order. Overlays come first so a dialog on top of the board is not mistaken for the board underneath.
+
+| Order | Template | State |
+| :-- | :-- | :-- |
+| 1 | `finish_ok` | `POST_BATTLE` |
+| 2 | `sp_ok` | `POST_BATTLE` |
+| 3 | `fight_button` | `PRE_BATTLE` |
+| 4 | `pass_active` | `EXECUTE_MOVE` |
+| 5 | mission's `pass_button` (an inactive Pass template) | `ANIMATING` |
+| – | nothing matched | `UNKNOWN` |
+
+**ROI caching:** the first time one of these templates is found by a full-screen scan, its location (plus `roi_padding`) is cached in `ui_roi_cache`. After that, only the cached region is searched for that template; there is no fallback to a full scan.
+
+## Turns and cooldowns
+
+- **Cooldown counting:** a skill with cooldown N becomes usable again N of your turns after it's used, which matches the game.
+- **Turn start** fires once when the state reads `EXECUTE_MOVE` and either `was_animating` (an `ANIMATING` frame was seen) or `awaiting_turn_start` (the bot clicked Pass itself) is set. `_on_turn_start()` clears every troop's `has_acted` and decrements each non-zero cooldown by 1.
+- **Cooldown confirmation:** `shoot()` records a `pending_action` with the skill's cooldown from `troops.json`. The cooldown is only applied when the next state change is into `ANIMATING`, which is taken as proof the game accepted the move.
+
+## Behaviour per state
+
+**`PRE_BATTLE`** — click the Fight button. The bot doesn't deploy troops: they're deployed manually, and the game remembers the last deployment for each new battle. Entering this state resets battle state (cooldowns, `has_acted`, opener queue, pending action, concede flag). Troop positions are kept.
+
+**`EXECUTE_MOVE`**
+1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.
+2. **Openers:** while `initial_moves` remain, one is popped and executed per step. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found. Opener attacks use the skill's `type` from `troops.json`.
+3. **Priority attack:** find enemies from `enemy_priority`, take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. These attacks are clicks.
+4. If every troop has acted, click Pass and set `awaiting_turn_start`.
+5. If no enemies are found, click a random deployed troop. Selecting a troop with an anti-air attack puts a red error symbol on ground enemies, which hides them from template matching. Selecting a different troop clears the symbols.
+
+**`POST_BATTLE`** — after each battle the game shows two OK buttons in turn (`finish_ok` and `sp_ok`), and each is clicked when it appears. `finish_ok` increments `run_count` and restarts the run timer, unless the battle was conceded.
+
+**`ANIMATING` / `UNKNOWN`** — wait.
+
+## Attack execution (`shoot`)
+
+1. Click the troop's stored position.
+2. If the skill isn't `"1"`, click its button from `SKILL_COORDS`.
+3. Target with a click on the enemy, or a drag from `CENTER` to the enemy. In-game, drag attacks start from a fixed tile, and `CENTER` is that tile. Drags use `pydirectinput`; clicks use `pyautogui`.
+
+Clicks get a random ±5px offset.
+
+## Concede failsafe
+
+If no run completes within `RUN_TIMEOUT` seconds, the bot looks for the white flag (`concede` template). If the flag is visible, the bot clicks it twice (2× `SHORT_DELAY` apart) to open and confirm the retreat. The normal `POST_BATTLE` handling then clicks OK. Conceded battles count toward `concede_count` instead of `run_count`. If the flag isn't visible, the step continues normally and the check repeats next tick. The flag is also visible on the deployment screen, so a bot stuck there will concede too.
+
+The timer restarts on each counted `finish_ok`, after each concede, and on resume from pause.
+
+## Session summary
+
+Printed on exit: total runs, conceded runs, elapsed time, average time per run, and rewards (mission `rewards` × `run_count`).

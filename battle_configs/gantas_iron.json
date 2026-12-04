@@ -13,6 +13,8 @@
     ],
     "troop_priority": [
         "heavy",
+        "samurai",
+        "apex_mauler",
         "drill"
     ],
     "enemy_priority": [
@@ -21,20 +23,7 @@
         "mammoth"
     ],
     "skill_priorities": {
-        "heavy": [
-            1,
-            2
-        ],
         "tk": [
-            1
-        ],
-        "heavy_tank": [
-            1
-        ],
-        "wimp": [
-            1
-        ],
-        "umg": [
             1
         ]
     },

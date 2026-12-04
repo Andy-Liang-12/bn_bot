@@ -60,6 +60,7 @@ TEMPLATES = {
     "young_bigfoot": {"category": "troops", "threshold": 0.85},
     "pelican": {"category": "troops", "threshold": 0.80},
     "apex_mauler": {"category": "troops", "threshold": 0.88},
+    "samurai": {"category": "troops", "threshold": 0.88},
 
     # Enemies
     "mammoth": {"category": "enemies", "threshold": 0.85},
