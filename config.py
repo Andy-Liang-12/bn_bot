@@ -6,6 +6,8 @@ PROJECT_ROOT = Path(__file__).parent
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
 SCREENSHOTS_DIR = PROJECT_ROOT / "screenshots"
 LOGS_DIR = PROJECT_ROOT / "logs"
+BATTLE_CONFIGS_DIR = PROJECT_ROOT / "battle_configs"
+TROOP_DATA_PATH = PROJECT_ROOT / "troops.toml"
 
 WINDOW_NAME = "Battle Nations"
 
@@ -26,10 +28,11 @@ RUN_TIMEOUT = 45.0 # Max time (s) between completed runs before conceding the ba
 
 # Hardcoded coordinates for skill buttons at the bottom of the screen
 SKILL_COORDS = {
-    "1": (477, 1175), # Optional: usually default, but can be used for explicit selection
-    "2": (640, 1175),
-    "3": (797, 1175)
+    1: (477, 1175), # Optional: usually default, but can be used for explicit selection
+    2: (640, 1175),
+    3: (797, 1175)
 }
+DEFAULT_SKILL = 1 # Selected when a troop is clicked, so it needs no skill-button click
 
 TEMPLATES = {
     # Battle setup and flow

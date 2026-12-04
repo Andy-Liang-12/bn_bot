@@ -2,7 +2,6 @@
 
 import logging
 import time
-import tomllib
 import sys
 import os
 from dotenv import load_dotenv
@@ -18,8 +17,9 @@ from pynput import keyboard
 from config import (
     STATE_CHECK_INTERVAL, SHORT_DELAY, 
     LONG_DELAY, CLICK_DELAY, STUCK_DETECTION_THRESHOLD,
-    SKILL_COORDS, RUN_TIMEOUT
+    SKILL_COORDS, DEFAULT_SKILL, RUN_TIMEOUT
 )
+from config_loader import load_mission_config, load_troop_data, ConfigError
 from window_capture import WindowCapture
 from template_matcher import TemplateMatcher, MatchResult
 
@@ -94,32 +94,25 @@ class BattleStateMachine:
             logger.warning("MISSION_CONFIG not found in .env file.")
             sys.exit(1)
         
-        mission_config_path = os.path.join("battle_configs", f"{mission_config}.toml")
-        # Configuration
-        self.mission_config = self._load_config(mission_config_path)
-        self.troop_data = self._load_config("troops.toml")
-        self.rewards_config = self.mission_config.get("rewards", {})
-        self.pass_button_type = self.mission_config.get("pass_button")
-        self.initial_moves_queue = list(self.mission_config.get("initial_moves", []))
+        try:
+            self.mission_config = load_mission_config(mission_config)
+            self.troop_data = load_troop_data()
+        except ConfigError as e:
+            logger.error(e)
+            sys.exit(1)
 
-        logger.debug(f"Mission Config Loaded: {self.mission_config.get('mission_name', 'Missing')}")
+        self.rewards_config = self.mission_config["rewards"]
+        self.pass_button_type = self.mission_config["pass_button"]
+        self.initial_moves_queue = list(self.mission_config["initial_moves"])
+        self.troop_prio = self.mission_config["troop_priority"]
+        self.enemy_prio = self.mission_config["enemy_priority"]
+        self.skill_prio = self.mission_config["skill_priorities"]
+
+        logger.debug(f"Mission Config Loaded: {self.mission_config['mission_name']}")
         logger.debug(f"Troop Data Loaded: {len(self.troop_data)} units")
         logger.debug(f"Pass Button Type: {self.pass_button_type}")
         logger.debug(f"Initial Moves Queue: {self.initial_moves_queue}")
 
-        if not self.mission_config or not self.troop_data or not self.pass_button_type:
-            logger.warning("Config values are missing. Check config name and contents.")
-            sys.exit(1)
-        
-        # Pre-load and validate priority lists
-        self.troop_prio = self.mission_config.get("troop_priority", [])
-        self.enemy_prio = self.mission_config.get("enemy_priority", [])
-        self.skill_prio = self.mission_config.get("skill_priorities", {})
-        
-        if not self.troop_prio or not self.enemy_prio or not self.skill_prio:
-            logger.warning("WARNING: priority lists are empty!")
-            sys.exit(1)
-        
         # State Tracking
         self.deployed_troops = []  # List of dicts: {"name", "pos", "cooldowns", "has_acted"}
         self.troops_discovered = False
@@ -132,15 +125,6 @@ class BattleStateMachine:
         self.roi_padding = 20     # Padding factor for search boxes
         
         logger.info(f"Initialized State Machine with mission: {self.mission_config.get('mission_name')}")
-
-    def _load_config(self, path: str) -> Dict[str, Any]:
-        """Load a TOML configuration file. Exits if it's missing or malformed."""
-        try:
-            with open(path, 'rb') as f:
-                return tomllib.load(f)
-        except (OSError, tomllib.TOMLDecodeError) as e:
-            logger.error(f"Failed to load config {path}: {e}")
-            sys.exit(1)
 
     def on_press(self, key):
         """Handle key press events to stop or pause the state machine."""
@@ -280,7 +264,7 @@ class BattleStateMachine:
             self.deployed_troops.append({
                 "name": m.name,
                 "pos": m.center,
-                "cooldowns": {"1": 0, "2": 0, "3": 0},
+                "cooldowns": {skill_id: 0 for skill_id in SKILL_COORDS},
                 "has_acted": False
             })
         if not self.deployed_troops:
@@ -315,7 +299,7 @@ class BattleStateMachine:
                     troop["cooldowns"][skill_id] -= 1
                     logger.debug(f"  [{troop['name']}] Skill {skill_id} CD reduced to {troop['cooldowns'][skill_id]}")
 
-    def shoot(self, troop_dict: Dict, enemy: MatchResult, skill_id: str, type: str = "click"):
+    def shoot(self, troop_dict: Dict, enemy: MatchResult, skill_id: int, type: str = "click"):
         """Execute attack and prepare for cooldown confirmation."""
         logger.debug(f"ACT: {troop_dict['name']} (Skill {skill_id}) -> {enemy.name}")
         
@@ -323,8 +307,8 @@ class BattleStateMachine:
         self.click_coords(troop_dict["pos"], troop_dict["name"])
         time.sleep(SHORT_DELAY)
 
-        # 2. Select the skill if it's not skill 1
-        if skill_id != "1" and skill_id in SKILL_COORDS:
+        # 2. Select the skill if it isn't the default one
+        if skill_id != DEFAULT_SKILL:
             logger.debug(f"Selecting Skill {skill_id} at {SKILL_COORDS[skill_id]}")
             self.click_coords(SKILL_COORDS[skill_id], f"Skill_{skill_id}")
             time.sleep(SHORT_DELAY-0.05)
@@ -357,7 +341,7 @@ class BattleStateMachine:
     def _execute_hardcoded_move(self, move: Dict, screenshot: np.ndarray):
         """Executes a single move from the initial_moves_queue."""
         troop_name = move["troop"]
-        skill_id = str(move["skill"])
+        skill_id = move["skill"]
         target = move["target"]
         target_type = move["type"]
 
@@ -506,8 +490,8 @@ class BattleStateMachine:
                     for troop in prioritized_troops:
                         if not troop["has_acted"]:
                             # Check preferred skill using pre-loaded priority
-                            prio_skills = self.skill_prio.get(troop["name"], ["1"])
-                            skill_id = str(prio_skills[0])
+                            prio_skills = self.skill_prio.get(troop["name"], [DEFAULT_SKILL])
+                            skill_id = prio_skills[0]
                             
                             if troop["cooldowns"].get(skill_id, 0) == 0:
                                 self.shoot(troop, best_enemy, skill_id)

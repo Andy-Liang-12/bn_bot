@@ -113,8 +113,9 @@ Use the venv in `bn_venv/` (Windows). Copy `.env.example` to `.env` and set `MIS
 | `python state_machine.py` | Run the bot (`Esc` stop, `p` pause, `u` resume) |
 | `python capture.py` | Save window screenshots for cropping templates (`s`) |
 | `python test_matching.py` | Check template matches on the live window |
+| `python -m unittest discover tests` | Run the automated tests |
 
-There are no automated tests yet. `test_matching.py` is a manual tool.
+Automated tests live in `tests/` and use the standard-library `unittest`. So far they cover config loading. `test_matching.py` is a manual tool.
 
 ## Architecture
 
@@ -122,7 +123,7 @@ There are no automated tests yet. `test_matching.py` is a manual tool.
 | :-- | :-- | :-- | :-- |
 | State machine | `state_machine.py` | Decides state from templates, runs openers and priority attacks, passes turns, tracks cooldowns, counts runs, concedes stuck battles | [docs/state_machine.md](docs/state_machine.md) |
 | Vision | `window_capture.py`, `template_matcher.py`, `templates/` | Captures the window and finds UI and units by grayscale template matching | [docs/vision.md](docs/vision.md) |
-| Configuration | `config.py`, `battle_configs/`, `troops.toml`, `.env` | Global constants and template registry; per-mission priorities and openers; per-unit cooldowns and attack types | [docs/configuration.md](docs/configuration.md) |
+| Configuration | `config.py`, `config_loader.py`, `battle_configs/`, `troops.toml`, `.env` | Global constants and template registry; validated loading of per-mission priorities and openers and per-unit cooldowns and attack types | [docs/configuration.md](docs/configuration.md) |
 | Dev tools | `capture.py`, `test_matching.py` | Screenshot capture and template-match debugging | [docs/vision.md](docs/vision.md) |
 
 Coordinates are window-relative pixels, including the title bar.

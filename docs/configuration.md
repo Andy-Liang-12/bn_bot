@@ -15,30 +15,41 @@
 Global constants:
 - Paths, window title, match-threshold bounds.
 - Timing: `CLICK_DELAY` (mouse hold), `SHORT_DELAY`, `LONG_DELAY`, `STATE_CHECK_INTERVAL` (loop tick), `RUN_TIMEOUT` (concede failsafe).
-- `SKILL_COORDS`: window-relative skill buttons.
+- `SKILL_COORDS`: window-relative skill buttons, keyed by integer skill id. `DEFAULT_SKILL` is the skill already selected when a troop is clicked, so it needs no button click.
 - `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset`.
+- `BATTLE_CONFIGS_DIR`, `TROOP_DATA_PATH`: where the config files live.
 
-## Config files
+## Loading and validation (`config_loader.py`)
 
-Mission configs and troop data are TOML, read with the standard-library `tomllib`. Skill ids are strings (`"1"`). The bot exits at startup if a config file is missing or fails to parse, logging the parser error.
+Mission configs and troop data are TOML, read with the standard-library `tomllib`. `load_mission_config()` and `load_troop_data()` validate each file and raise one `ConfigError` listing every problem in it. The bot logs the error and exits at startup.
+
+A file is rejected if it:
+- is missing or isn't valid TOML;
+- has a key not listed below (catches typos);
+- is missing a required key, or a value has the wrong type. Integers must be TOML integers: `"1"`, `1.0`, and `true` are rejected;
+- names a template that isn't registered in `config.TEMPLATES` under the expected category;
+- uses a skill id with no button in `SKILL_COORDS`;
+- has an opener whose troop isn't in `troop_priority`. Discovery only finds `troop_priority` troops, so that opener could never run.
+
+Skill ids are integers everywhere. `skill_priorities` may list troops that aren't in `troop_priority`; those entries are unused.
+
+Tests: `python -m unittest discover tests`.
 
 ## Mission config (`battle_configs/<name>.toml`)
 
-| Key | Meaning |
-| :-- | :-- |
-| `mission_name` | Used in logs |
-| `pass_button` | Inactive-Pass template that marks `ANIMATING` for this mission (`pass_inactive_gantas` or `pass_inactive_sarin`) |
-| `initial_moves` | Opener list: `{ troop, skill, target, type }`. `type` is `"template"` (target is a template name) or `"coordinate"` (target is `[x, y]`). |
-| `troop_priority` | Troop templates, in the order troops act. Also the discovery whitelist. |
-| `enemy_priority` | Enemy templates, in the order they're targeted |
-| `skill_priorities` | `[skill_priorities]` table of `troop = ["1", ...]`. Defaults to `["1"]` for unlisted troops. |
-| `rewards` | Resources gained per run, for the summary |
-
-The bot exits at startup if `pass_button` or any priority list is missing.
+| Key | Required | Meaning |
+| :-- | :-- | :-- |
+| `mission_name` | yes | Used in logs |
+| `pass_button` | yes | Inactive-Pass `battle` template that marks `ANIMATING` for this mission (`pass_inactive_gantas` or `pass_inactive_sarin`) |
+| `initial_moves` | no (default `[]`) | Opener list: `{ troop, skill, target, type }`. `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
+| `troop_priority` | yes, non-empty | Troop templates, in the order troops act. Also the discovery whitelist. |
+| `enemy_priority` | yes, non-empty | Enemy templates, in the order they're targeted |
+| `skill_priorities` | yes, non-empty | `[skill_priorities]` table of `troop = [1, ...]`. Defaults to `[DEFAULT_SKILL]` for unlisted troops. |
+| `rewards` | no (default `{}`) | Integer amount of each resource gained per run, for the summary |
 
 ## Troop data (`troops.toml`)
 
-One table per troop, one inline table per skill:
+One table per troop (a registered `troops` template), one inline table per skill. TOML table keys are strings, so the loader converts the skill keys to integers.
 
 ```toml
 [heavy.skills]
@@ -46,5 +57,5 @@ One table per troop, one inline table per skill:
 2 = { cooldown = 3, type = "drag" }
 ```
 
-- `cooldown`: turns before the skill can be used again. Skills missing here, or with a cooldown of 0, aren't tracked. A large value such as `99` stands in for "once per battle".
+- `cooldown` (required, non-negative integer): turns before the skill can be used again. Skills missing here, or with a cooldown of 0, aren't tracked. A large value such as `99` stands in for "once per battle".
 - `type`: how the target is selected. Defaults to `click`.

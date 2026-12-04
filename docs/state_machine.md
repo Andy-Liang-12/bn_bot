@@ -62,7 +62,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 ## Attack execution (`shoot`)
 
 1. Click the troop's stored position.
-2. If the skill isn't `"1"`, click its button from `SKILL_COORDS`.
+2. If the skill isn't `DEFAULT_SKILL`, click its button from `SKILL_COORDS`.
 3. Target with a click on the enemy, or a drag from `CENTER` to the enemy. In-game, drag attacks start from a fixed tile, and `CENTER` is that tile. Drags use `pydirectinput`; clicks use `pyautogui`.
 
 Clicks get a random ±5px offset.

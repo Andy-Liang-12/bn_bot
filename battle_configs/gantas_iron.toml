@@ -1,13 +1,13 @@
 mission_name = "gantas_iron"
 pass_button = "pass_inactive_gantas"
 initial_moves = [
-  { troop = "heavy", skill = "1", target = [1082, 483], type = "coordinate" },
+  { troop = "heavy", skill = 1, target = [1082, 483], type = "coordinate" },
 ]
 troop_priority = ["heavy", "samurai", "apex_mauler", "drill"]
 enemy_priority = ["firebreather", "dustwalker1", "mammoth"]
 
 [skill_priorities]
-tk = ["1"]
+tk = [1]
 
 [rewards]
 gold = 530

@@ -1,0 +1,136 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from config import BATTLE_CONFIGS_DIR
+from config_loader import ConfigError, load_mission_config, load_troop_data
+
+VALID_MISSION = """
+mission_name = "test"
+pass_button = "pass_inactive_sarin"
+initial_moves = [
+  { troop = "tk", skill = 1, target = "sw_warrior", type = "template" },
+  { troop = "umg", skill = 2, target = [1144, 451], type = "coordinate" },
+]
+troop_priority = ["umg", "tk"]
+enemy_priority = ["sw_warrior"]
+
+[skill_priorities]
+heavy = [1, 2]
+
+[rewards]
+gold = 100
+"""
+
+MINIMAL_MISSION = """
+mission_name = "test"
+pass_button = "pass_inactive_sarin"
+troop_priority = ["umg"]
+enemy_priority = ["sw_warrior"]
+
+[skill_priorities]
+umg = [1]
+"""
+
+VALID_TROOPS = """
+[heavy.skills]
+1 = { cooldown = 3 }
+2 = { cooldown = 3, type = "drag" }
+"""
+
+
+class ConfigLoaderTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def load_mission(self, text):
+        (self.dir / "test.toml").write_text(text)
+        return load_mission_config("test", self.dir)
+
+    def load_troops(self, text):
+        path = self.dir / "troops.toml"
+        path.write_text(text)
+        return load_troop_data(path)
+
+    def assert_mission_rejected(self, text, expected):
+        with self.assertRaises(ConfigError) as ctx:
+            self.load_mission(text)
+        self.assertIn(expected, str(ctx.exception))
+
+    def test_shipped_configs_load(self):
+        load_troop_data()
+        for path in BATTLE_CONFIGS_DIR.glob("*.toml"):
+            with self.subTest(config=path.stem):
+                load_mission_config(path.stem)
+
+    def test_valid_mission_loads(self):
+        mission = self.load_mission(VALID_MISSION)
+        self.assertEqual(mission["initial_moves"][0]["skill"], 1)
+        self.assertEqual(mission["skill_priorities"]["heavy"], [1, 2])
+
+    def test_optional_keys_get_defaults(self):
+        mission = self.load_mission(MINIMAL_MISSION)
+        self.assertEqual(mission["initial_moves"], [])
+        self.assertEqual(mission["rewards"], {})
+
+    def test_string_skill_id_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", 'skill = "1"'),
+                                     "initial_moves[0].skill must be an integer")
+        self.assert_mission_rejected(VALID_MISSION.replace("heavy = [1, 2]", 'heavy = ["1", 2]'),
+                                     "skill_priorities.heavy[0] must be an integer")
+
+    def test_bool_skill_id_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = true"),
+                                     "must be an integer skill id")
+
+    def test_skill_without_button_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = 4"),
+                                     "skill 4 has no button")
+
+    def test_misspelled_key_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace("enemy_priority", "enemy_priorty"),
+                                     "unknown key 'enemy_priorty'")
+
+    def test_opener_troop_outside_priority_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace('troop = "tk"', 'troop = "heavy"'),
+                                     "'heavy' is not in troop_priority")
+
+    def test_bad_coordinate_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace("[1144, 451]", "[1144.5, 451]"),
+                                     "must be [x, y] integers")
+
+    def test_unregistered_template_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION.replace('enemy_priority = ["sw_warrior"]',
+                                                           'enemy_priority = ["sw_warior"]'),
+                                     "'sw_warior' is not a registered 'enemies' template")
+
+    def test_all_errors_reported_together(self):
+        text = VALID_MISSION.replace("skill = 1", 'skill = "1"').replace("gold = 100", 'gold = "100"')
+        with self.assertRaises(ConfigError) as ctx:
+            self.load_mission(text)
+        self.assertIn("initial_moves[0].skill", str(ctx.exception))
+        self.assertIn("rewards.gold", str(ctx.exception))
+
+    def test_malformed_toml_rejected(self):
+        self.assert_mission_rejected(VALID_MISSION + "\nbroken = [1, 2\n", "test.toml")
+
+    def test_missing_file_rejected(self):
+        with self.assertRaises(ConfigError):
+            load_mission_config("does_not_exist", self.dir)
+
+    def test_troop_skill_ids_become_integers(self):
+        troops = self.load_troops(VALID_TROOPS)
+        self.assertEqual(troops["heavy"]["skills"][2], {"cooldown": 3, "type": "drag"})
+
+    def test_bad_troop_data_rejected(self):
+        for bad, expected in [("cooldown = 3 }", "cooldown = -1 }"), ("drag", "swipe")]:
+            with self.subTest(bad=expected), self.assertRaises(ConfigError):
+                self.load_troops(VALID_TROOPS.replace(bad, expected, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

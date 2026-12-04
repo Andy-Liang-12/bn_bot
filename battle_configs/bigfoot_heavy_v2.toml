@@ -1,15 +1,15 @@
 mission_name = "bigfoot"
 pass_button = "pass_inactive_sarin"
 initial_moves = [
-  { troop = "heavy", skill = "1", target = [1082, 483], type = "coordinate" },
-  { troop = "heavy", skill = "2", target = "sw_warrior", type = "template" },
-  { troop = "samurai", skill = "1", target = "sw_striker", type = "template" },
+  { troop = "heavy", skill = 1, target = [1082, 483], type = "coordinate" },
+  { troop = "heavy", skill = 2, target = "sw_warrior", type = "template" },
+  { troop = "samurai", skill = 1, target = "sw_striker", type = "template" },
 ]
 troop_priority = ["heavy", "samurai"]
 enemy_priority = ["sw_warrior", "sw_striker"]
 
 [skill_priorities]
-heavy = ["1", "2"]
+heavy = [1, 2]
 
 [rewards]
 gold = 2430

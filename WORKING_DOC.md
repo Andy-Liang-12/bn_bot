@@ -2,9 +2,16 @@
 
 ## Current state
 
-The bot runs full farming loops: Fight → openers → priority attacks and passes → OK → repeat. Troops are deployed manually once; the game remembers the deployment for later battles. Mission configs exist for bigfoot, farm_wood, gantas_iron, sarin_coal, and tronk_stone, some with several variants.
+The bot runs full farming loops: Fight → openers → priority attacks and passes → OK → repeat. Troops are deployed manually once; the game remembers the deployment for later battles. Mission configs exist for bigfoot, farm_wood, gantas_iron, raptor_nest, sarin_coal, and tronk_stone, some with several variants. Configs are TOML and are validated at startup (`config_loader.py`); an invalid config stops the bot with a list of every problem.
 
-Error recovery is the active area. The only failsafe so far is the run-timeout concede (`RUN_TIMEOUT`, currently 45s), which has been confirmed working in-game. Goals include recovering from game crashes and network disconnects.
+Error recovery is ongoing. The only failsafe so far is the run-timeout concede (`RUN_TIMEOUT`, currently 45s), which has been confirmed working in-game. Goals include recovering from game crashes and network disconnects.
+
+## Next
+
+1. **Wave detection before Fight** (multi-wave missions such as raptor_nest). In `PRE_BATTLE`, click the next-wave arrow until it disappears, then run a mission-configured last-wave template match, then click Fight. The arrow template is a PNG with a transparent background; the matcher will use its alpha channel as a `matchTemplate` mask. Planned safeguards: search a fixed region right of the wave banner, zero non-finite masked scores, and require the arrow to stay absent for a few ticks before treating the wave as last.
+   - Open: what the last-wave match decides (wait, concede, pick openers), and whether later waves get their own Fight screen.
+2. **Scripted pass and loop.** Add a `pass` step to `initial_moves`, then a repeating `loop` list in the same step format, both run through `_execute_hardcoded_move`.
+   - Open: whether the loop replaces priority targeting or runs alongside it.
 
 ## To investigate before fixing
 
