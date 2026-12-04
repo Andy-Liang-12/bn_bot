@@ -9,7 +9,7 @@ from typing import Any, Dict, List
 
 from config import TEMPLATES, SKILL_COORDS, BATTLE_CONFIGS_DIR, TROOP_DATA_PATH
 
-MISSION_KEYS = {"mission_name", "pass_button", "initial_moves", "troop_priority",
+MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "initial_moves", "troop_priority",
                 "enemy_priority", "skill_priorities", "rewards"}
 OPENER_KEYS = {"troop", "skill", "target", "type"}
 OPENER_TYPES = {"template", "coordinate"}
@@ -25,6 +25,7 @@ def load_mission_config(name: str, configs_dir: Path = BATTLE_CONFIGS_DIR) -> Di
     path = configs_dir / f"{name}.toml"
     mission = _read_toml(path)
     _raise_if_errors(path, _mission_errors(mission))
+    mission.setdefault("check_waves", False)
     mission.setdefault("initial_moves", [])
     mission.setdefault("rewards", {})
     return mission
@@ -91,6 +92,8 @@ def _mission_errors(mission: Dict[str, Any]) -> List[str]:
 
     if not isinstance(mission.get("mission_name"), str):
         errors.append("mission_name must be a string")
+    if not isinstance(mission.get("check_waves", False), bool):
+        errors.append(f"check_waves must be true or false, got {mission['check_waves']!r}")
     errors += _template_errors("pass_button", mission.get("pass_button"), "battle")
     errors += _template_list_errors("troop_priority", mission.get("troop_priority"), "troops")
     errors += _template_list_errors("enemy_priority", mission.get("enemy_priority"), "enemies")

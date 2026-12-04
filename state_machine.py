@@ -107,6 +107,7 @@ class BattleStateMachine:
         self.troop_prio = self.mission_config["troop_priority"]
         self.enemy_prio = self.mission_config["enemy_priority"]
         self.skill_prio = self.mission_config["skill_priorities"]
+        self.check_waves = self.mission_config["check_waves"]
 
         logger.debug(f"Mission Config Loaded: {self.mission_config['mission_name']}")
         logger.debug(f"Troop Data Loaded: {len(self.troop_data)} units")
@@ -168,6 +169,12 @@ class BattleStateMachine:
             logger.debug(f"Cached ROI for {name} at {self.ui_roi_cache[name]}")
         return match
 
+    def _find_ui(self, screenshot: np.ndarray, name: str) -> Optional[MatchResult]:
+        """Search the cached ROI once a template has been found, otherwise the full screen."""
+        if name in self.ui_roi_cache:
+            return self._check_cached_roi(screenshot, name)
+        return self._full_scan_and_cache(screenshot, name)
+
     def determine_state(self, screenshot: np.ndarray) -> Tuple[BattleState, Optional[MatchResult]]:
         """Identify state by prioritizing overlays over backgrounds to prevent shadowing."""
         
@@ -184,20 +191,14 @@ class BattleStateMachine:
 
         # 1. Check Overlays First
         for name, state in overlays:
-            if name in self.ui_roi_cache:
-                match = self._check_cached_roi(screenshot, name)
-            else:
-                match = self._full_scan_and_cache(screenshot, name)
+            match = self._find_ui(screenshot, name)
             
             if match:
                 return state, match
 
         # 2. Check Backgrounds
         for name, state in backgrounds:
-            if name in self.ui_roi_cache:
-                match = self._check_cached_roi(screenshot, name)
-            else:
-                match = self._full_scan_and_cache(screenshot, name)
+            match = self._find_ui(screenshot, name)
                 
             if match:
                 return state, match
@@ -371,6 +372,19 @@ class BattleStateMachine:
         else:
             logger.warning(f"Opener target {target} not found! Skipping move.")
 
+    def _show_next_wave(self, screenshot: np.ndarray) -> bool:
+        """Click the next-wave arrow if it's showing. Returns True if clicked.
+
+        The arrow is absent on the last wave and in battles without waves.
+        """
+        arrow = self._find_ui(screenshot, "wave_arrow")
+        if not arrow:
+            return False
+        logger.info("Next-wave arrow visible. Showing the next wave.")
+        self.click_match(arrow)
+        time.sleep(LONG_DELAY)
+        return True
+
     def _concede(self, screenshot: np.ndarray) -> bool:
         """Give up on a stuck battle by clicking the white flag. Returns True if clicked."""
         match = self.matcher.match_template(screenshot, "concede")
@@ -449,6 +463,8 @@ class BattleStateMachine:
 
             # Execute behavior
             if self.state == BattleState.PRE_BATTLE and match:
+                if self.check_waves and self._show_next_wave(screenshot):
+                    return
                 self.click_match(match)
                 time.sleep(SHORT_DELAY)
 

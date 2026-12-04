@@ -36,7 +36,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 | 5 | mission's `pass_button` (an inactive Pass template) | `ANIMATING` |
 | – | nothing matched | `UNKNOWN` |
 
-**ROI caching:** the first time one of these templates is found by a full-screen scan, its location (plus `roi_padding`) is cached in `ui_roi_cache`. After that, only the cached region is searched for that template; there is no fallback to a full scan.
+**ROI caching:** the first time one of these templates (or the next-wave arrow) is found by a full-screen scan, its location (plus `roi_padding`) is cached in `ui_roi_cache`. After that, only the cached region is searched for that template; there is no fallback to a full scan.
 
 ## Turns and cooldowns
 
@@ -46,7 +46,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 ## Behaviour per state
 
-**`PRE_BATTLE`** — click the Fight button. The bot doesn't deploy troops: they're deployed manually, and the game remembers the last deployment for each new battle. Entering this state resets battle state (cooldowns, `has_acted`, opener queue, pending action, concede flag). Troop positions are kept.
+**`PRE_BATTLE`** — if the mission sets `check_waves`, step through the waves first: while the next-wave arrow (`wave_arrow`) is visible, click it and wait `LONG_DELAY`, one click per tick. When the arrow is gone, the last wave is showing. Then click the Fight button. The arrow switches waves within about half a second in-game. If clicking it ever stops working, the bot keeps clicking until the run-timeout concede. The arrow uses the ROI cache: the first check is a full-screen scan (about 0.5s in testing), later ones take about 5ms. The bot doesn't deploy troops: they're deployed manually, and the game remembers the last deployment for each new battle. Entering this state resets battle state (cooldowns, `has_acted`, opener queue, pending action, concede flag). Troop positions are kept.
 
 **`EXECUTE_MOVE`**
 1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.

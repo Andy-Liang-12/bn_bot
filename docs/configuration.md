@@ -41,6 +41,7 @@ Tests: `python -m unittest discover tests`.
 | :-- | :-- | :-- |
 | `mission_name` | yes | Used in logs |
 | `pass_button` | yes | Inactive-Pass `battle` template that marks `ANIMATING` for this mission (`pass_inactive_gantas` or `pass_inactive_sarin`) |
+| `check_waves` | no (default `false`) | Before clicking Fight, click the next-wave arrow until the last wave is showing. Set it for multi-wave missions. |
 | `initial_moves` | no (default `[]`) | Opener list: `{ troop, skill, target, type }`. `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
 | `troop_priority` | yes, non-empty | Troop templates, in the order troops act. Also the discovery whitelist. |
 | `enemy_priority` | yes, non-empty | Enemy templates, in the order they're targeted |

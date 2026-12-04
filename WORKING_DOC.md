@@ -8,9 +8,11 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 
 ## Next
 
-1. **Wave detection before Fight** (multi-wave missions such as raptor_nest). In `PRE_BATTLE`, click the next-wave arrow until it disappears, then run a mission-configured last-wave template match, then click Fight. The arrow template is a PNG with a transparent background; the matcher will use its alpha channel as a `matchTemplate` mask. Planned safeguards: search a fixed region right of the wave banner, zero non-finite masked scores, and require the arrow to stay absent for a few ticks before treating the wave as last.
-   - Open: what the last-wave match decides (wait, concede, pick openers), and whether later waves get their own Fight screen.
-2. **Scripted pass and loop.** Add a `pass` step to `initial_moves`, then a repeating `loop` list in the same step format, both run through `_execute_hardcoded_move`.
+1. **Wave detection before Fight** (multi-wave missions such as raptor_nest). Done: for missions with `check_waves = true`, the bot clicks the next-wave arrow (masked `wave_arrow` template) in `PRE_BATTLE` until it disappears, then clicks Fight; tested in-game on raptor_nest. Not done: the last-wave template match.
+   - Open: what the last-wave match decides (wait, concede, pick openers).
+   - Observed: later waves arrive mid-battle with no new Fight screen. A "Wave N of 3" banner shows briefly at the top.
+2. **raptor_nest can't finish a battle yet.** Its `enemy_priority` has no raptor templates, so after the openers the bot finds no targets and the 45s `RUN_TIMEOUT` concedes. A three-wave battle may also need longer than 45s, which makes the per-mission `RUN_TIMEOUT` (see Later) more pressing.
+3. **Scripted pass and loop.** Add a `pass` step to `initial_moves`, then a repeating `loop` list in the same step format, both run through `_execute_hardcoded_move`.
    - Open: whether the loop replaces priority targeting or runs alongside it.
 
 ## To investigate before fixing

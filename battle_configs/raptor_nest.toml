@@ -1,5 +1,6 @@
 mission_name = "raptor_nest"
 pass_button = "pass_inactive_sarin"
+check_waves = true
 initial_moves = [
   { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },
   { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },

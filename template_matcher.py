@@ -42,7 +42,8 @@ class TemplateMatcher:
     
     def __init__(self):
         self._template_cache = {}
-    
+        self._mask_cache = {}  # name -> mask for templates saved with transparency, else None
+
     def _load_template(self, name: str) -> Optional[np.ndarray]:
         """Load and cache a template image in grayscale."""
         if name in self._template_cache:
@@ -61,12 +62,34 @@ class TemplateMatcher:
                 return None
             
             self._template_cache[name] = template
-            logger.debug(f"Loaded template (Grayscale): {name} ({template.shape[1]}x{template.shape[0]})")
+            self._mask_cache[name] = self._load_mask(template_path)
+            mask_tag = " with mask" if self._mask_cache[name] is not None else ""
+            logger.debug(f"Loaded template (Grayscale{mask_tag}): {name} ({template.shape[1]}x{template.shape[0]})")
             return template
             
         except Exception as e:
             logger.error(f"Error loading template {name}: {e}")
             return None
+
+    @staticmethod
+    def _load_mask(template_path) -> Optional[np.ndarray]:
+        """Mask from the template's alpha channel: transparent pixels are ignored when matching."""
+        image = cv2.imread(str(template_path), cv2.IMREAD_UNCHANGED)
+        if image is None or image.ndim != 3 or image.shape[2] != 4:
+            return None
+        alpha = image[:, :, 3]
+        if alpha.min() == 255:  # Fully opaque: match the whole rectangle as usual
+            return None
+        return np.where(alpha > 0, 255, 0).astype(np.uint8)
+
+    def _match_scores(self, gray_target: np.ndarray, name: str, template: np.ndarray) -> np.ndarray:
+        """TM_CCOEFF_NORMED score map, using the template's mask if it has one."""
+        mask = self._mask_cache.get(name)
+        if mask is None:
+            return cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED)
+        scores = cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED, mask=mask)
+        # Masked scores are NaN/inf where the image under the mask is uniform; treat those as no match.
+        return np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
 
     def _get_grayscale(self, image: np.ndarray) -> np.ndarray:
         """Helper to ensure an image is grayscale."""
@@ -110,7 +133,7 @@ class TemplateMatcher:
         try:
             gray_target = self._get_grayscale(target)
             
-            result = cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED)
+            result = self._match_scores(gray_target, name, template)
             min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
             
             threshold = get_template_threshold(name)
@@ -163,7 +186,7 @@ class TemplateMatcher:
         try:
             # 3. GRAYSCALE
             gray_target = self._get_grayscale(target)
-            res = cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED)
+            res = self._match_scores(gray_target, name, template)
             
             # 4. NMS PREP
             actual_threshold = threshold or get_template_threshold(name)

@@ -76,12 +76,20 @@ class ConfigLoaderTest(unittest.TestCase):
         mission = self.load_mission(MINIMAL_MISSION)
         self.assertEqual(mission["initial_moves"], [])
         self.assertEqual(mission["rewards"], {})
+        self.assertIs(mission["check_waves"], False)
 
     def test_string_skill_id_rejected(self):
         self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", 'skill = "1"'),
                                      "initial_moves[0].skill must be an integer")
         self.assert_mission_rejected(VALID_MISSION.replace("heavy = [1, 2]", 'heavy = ["1", 2]'),
                                      "skill_priorities.heavy[0] must be an integer")
+
+    def test_check_waves_must_be_bool(self):
+        text = VALID_MISSION.replace('pass_button = "pass_inactive_sarin"',
+                                     'pass_button = "pass_inactive_sarin"\ncheck_waves = true')
+        self.assertIs(self.load_mission(text)["check_waves"], True)
+        self.assert_mission_rejected(text.replace("check_waves = true", 'check_waves = "true"'),
+                                     "check_waves must be true or false")
 
     def test_bool_skill_id_rejected(self):
         self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = true"),

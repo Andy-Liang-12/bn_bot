@@ -13,6 +13,7 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 ## Template matching (`TemplateMatcher`)
 
 - Templates are loaded once, in grayscale, and cached. Screenshots are converted to grayscale before matching.
+- **Masked templates:** a template PNG with transparent pixels is matched only on its opaque pixels, so the background behind a non-rectangular element (like the wave arrow) doesn't affect the score. Templates with no transparent pixels match the whole rectangle. Masked scores are undefined where the screenshot under the mask is a flat colour; those are set to 0, otherwise they hide real matches elsewhere.
 - Matching uses OpenCV `TM_CCOEFF_NORMED`. A match counts if its score is ≥ the template's `threshold` in `config.TEMPLATES`.
 - `MatchResult.center` is the click point: the match center plus the template's optional `click_offset`. The offset exists for sprites whose clickable tile isn't under the template.
 
@@ -31,6 +32,6 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 
 **Adding a template:**
 1. Run `python capture.py` and press `s` to save a window screenshot to `screenshots/`.
-2. Crop the element and save it under the right category folder.
+2. Crop the element and save it under the right category folder. For a non-rectangular element, make the background transparent.
 3. Register it in `config.TEMPLATES`.
 4. Check it with `python test_matching.py`: `t` matches all templates, `m` scans for troops and enemies, and `c` prints the cursor's window-relative coordinate. Annotated results are saved to `screenshots/`.

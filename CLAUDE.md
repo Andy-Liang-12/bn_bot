@@ -115,7 +115,7 @@ Use the venv in `bn_venv/` (Windows). Copy `.env.example` to `.env` and set `MIS
 | `python test_matching.py` | Check template matches on the live window |
 | `python -m unittest discover tests` | Run the automated tests |
 
-Automated tests live in `tests/` and use the standard-library `unittest`. So far they cover config loading. `test_matching.py` is a manual tool.
+Automated tests live in `tests/` and use the standard-library `unittest`. So far they cover config loading and masked template matching; image fixtures are in `tests/fixtures/`. `test_matching.py` is a manual tool.
 
 ## Architecture
 

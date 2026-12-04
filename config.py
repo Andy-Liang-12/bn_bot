@@ -47,6 +47,7 @@ TEMPLATES = {
     "pass_active": {"category": "battle", "threshold": 0.92},
     "pass_inactive_gantas": {"category": "battle", "threshold": 0.95},
     "pass_inactive_sarin": {"category": "battle", "threshold": 0.95},
+    "wave_arrow": {"category": "battle", "threshold": 0.90},
 
     # Troops
     "heavy": {"category": "troops", "threshold": 0.90, "click_offset": (0, 10)},
