@@ -1,0 +1,19 @@
+mission_name = "sarin_coal"
+pass_button = "pass_inactive_sarin"
+initial_moves = [
+  { troop = "soldier", skill = "1", target = [1363, 319], type = "coordinate" },
+  { troop = "soldier", skill = "1", target = [1363, 319], type = "coordinate" },
+  { troop = "umg", skill = "1", target = [1144, 451], type = "coordinate" },
+]
+troop_priority = ["heavy", "umg", "tk", "wimp", "soldier"]
+enemy_priority = ["raider_warrior", "boom_boom"]
+
+[skill_priorities]
+heavy = ["1", "2"]
+soldier = ["1"]
+
+[rewards]
+gold = 785
+stone = 8
+wood = 5
+coal = 20

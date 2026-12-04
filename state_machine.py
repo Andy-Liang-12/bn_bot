@@ -2,7 +2,7 @@
 
 import logging
 import time
-import json
+import tomllib
 import sys
 import os
 from dotenv import load_dotenv
@@ -94,10 +94,10 @@ class BattleStateMachine:
             logger.warning("MISSION_CONFIG not found in .env file.")
             sys.exit(1)
         
-        mission_config_path = os.path.join("battle_configs", f"{mission_config}.json")
+        mission_config_path = os.path.join("battle_configs", f"{mission_config}.toml")
         # Configuration
         self.mission_config = self._load_config(mission_config_path)
-        self.troop_data = self._load_config("troops.json")
+        self.troop_data = self._load_config("troops.toml")
         self.rewards_config = self.mission_config.get("rewards", {})
         self.pass_button_type = self.mission_config.get("pass_button")
         self.initial_moves_queue = list(self.mission_config.get("initial_moves", []))
@@ -134,13 +134,13 @@ class BattleStateMachine:
         logger.info(f"Initialized State Machine with mission: {self.mission_config.get('mission_name')}")
 
     def _load_config(self, path: str) -> Dict[str, Any]:
-        """Load a JSON configuration file."""
+        """Load a TOML configuration file. Exits if it's missing or malformed."""
         try:
-            with open(path, 'r') as f:
-                return json.load(f)
-        except Exception as e:
+            with open(path, 'rb') as f:
+                return tomllib.load(f)
+        except (OSError, tomllib.TOMLDecodeError) as e:
             logger.error(f"Failed to load config {path}: {e}")
-            return {}
+            sys.exit(1)
 
     def on_press(self, key):
         """Handle key press events to stop or pause the state machine."""

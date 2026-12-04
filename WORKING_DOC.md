@@ -9,7 +9,7 @@ Error recovery is the active area. The only failsafe so far is the run-timeout c
 ## To investigate before fixing
 
 - **Skill fallback (confirmed bug):** only the first skill in `skill_priorities` is used. If it's on cooldown, the troop skips its turn instead of trying the next listed skill (e.g. heavy `[1, 2]`).
-- **Drag attacks outside openers:** priority attacks in `EXECUTE_MOVE` always click, ignoring the skill's `type` in `troops.json`. Openers respect it. Probably unintended. Affects drag troops in `troop_priority`, e.g. `samurai` and `apex_mauler` in `gantas_iron`.
+- **Drag attacks outside openers:** priority attacks in `EXECUTE_MOVE` always click, ignoring the skill's `type` in `troops.toml`. Openers respect it. Probably unintended. Affects drag troops in `troop_priority`, e.g. `samurai` and `apex_mauler` in `gantas_iron`.
 - **Dead troops:** troops are never re-checked, to save processing, so a dead troop is still clicked. The trade-off is being reconsidered.
 
 ## Known issues

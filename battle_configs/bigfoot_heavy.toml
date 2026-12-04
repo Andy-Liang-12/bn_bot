@@ -1,0 +1,22 @@
+mission_name = "bigfoot"
+pass_button = "pass_inactive_sarin"
+initial_moves = [
+  { troop = "tk", skill = "1", target = "sw_warrior", type = "template" },
+  { troop = "tk", skill = "1", target = "sw_warrior", type = "template" },
+  { troop = "heavy", skill = "1", target = [1144, 451], type = "coordinate" },
+  { troop = "umg", skill = "1", target = [1144, 451], type = "coordinate" },
+  { troop = "umg", skill = "1", target = [1144, 451], type = "coordinate" },
+]
+troop_priority = ["umg", "heavy", "wimp", "tk"]
+enemy_priority = ["sw_warrior"]
+
+[skill_priorities]
+heavy = ["1", "2"]
+tk = ["1"]
+heavy_tank = ["1"]
+wimp = ["1"]
+umg = ["1"]
+
+[rewards]
+gold = 2430
+stone = 150

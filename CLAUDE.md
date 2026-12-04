@@ -122,7 +122,7 @@ There are no automated tests yet. `test_matching.py` is a manual tool.
 | :-- | :-- | :-- | :-- |
 | State machine | `state_machine.py` | Decides state from templates, runs openers and priority attacks, passes turns, tracks cooldowns, counts runs, concedes stuck battles | [docs/state_machine.md](docs/state_machine.md) |
 | Vision | `window_capture.py`, `template_matcher.py`, `templates/` | Captures the window and finds UI and units by grayscale template matching | [docs/vision.md](docs/vision.md) |
-| Configuration | `config.py`, `battle_configs/`, `troops.json`, `.env` | Global constants and template registry; per-mission priorities and openers; per-unit cooldowns and attack types | [docs/configuration.md](docs/configuration.md) |
+| Configuration | `config.py`, `battle_configs/`, `troops.toml`, `.env` | Global constants and template registry; per-mission priorities and openers; per-unit cooldowns and attack types | [docs/configuration.md](docs/configuration.md) |
 | Dev tools | `capture.py`, `test_matching.py` | Screenshot capture and template-match debugging | [docs/vision.md](docs/vision.md) |
 
 Coordinates are window-relative pixels, including the title bar.

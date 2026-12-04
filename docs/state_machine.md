@@ -42,7 +42,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 - **Cooldown counting:** a skill with cooldown N becomes usable again N of your turns after it's used, which matches the game.
 - **Turn start** fires once when the state reads `EXECUTE_MOVE` and either `was_animating` (an `ANIMATING` frame was seen) or `awaiting_turn_start` (the bot clicked Pass itself) is set. `_on_turn_start()` clears every troop's `has_acted` and decrements each non-zero cooldown by 1.
-- **Cooldown confirmation:** `shoot()` records a `pending_action` with the skill's cooldown from `troops.json`. The cooldown is only applied when the next state change is into `ANIMATING`, which is taken as proof the game accepted the move.
+- **Cooldown confirmation:** `shoot()` records a `pending_action` with the skill's cooldown from `troops.toml`. The cooldown is only applied when the next state change is into `ANIMATING`, which is taken as proof the game accepted the move.
 
 ## Behaviour per state
 
@@ -50,7 +50,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 **`EXECUTE_MOVE`**
 1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.
-2. **Openers:** while `initial_moves` remain, one is popped and executed per step. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found. Opener attacks use the skill's `type` from `troops.json`.
+2. **Openers:** while `initial_moves` remain, one is popped and executed per step. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found. Opener attacks use the skill's `type` from `troops.toml`.
 3. **Priority attack:** find enemies from `enemy_priority`, take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. These attacks are clicks.
 4. If every troop has acted, click Pass and set `awaiting_turn_start`.
 5. If no enemies are found, click a random deployed troop. Selecting a troop with an anti-air attack puts a red error symbol on ground enemies, which hides them from template matching. Selecting a different troop clears the symbols.

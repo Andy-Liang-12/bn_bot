@@ -1,0 +1,17 @@
+mission_name = "farm_wood"
+pass_button = "pass_inactive_gantas"
+initial_moves = [
+  { troop = "heavy", skill = "1", target = [1082, 483], type = "coordinate" },
+]
+troop_priority = ["heavy", "thresher"]
+enemy_priority = ["raider_warrior", "raider_canoneer"]
+
+[skill_priorities]
+heavy = ["1", "2"]
+thresher = ["1"]
+tk = ["1"]
+umg = ["1"]
+
+[rewards]
+gold = 330
+wood = 120
