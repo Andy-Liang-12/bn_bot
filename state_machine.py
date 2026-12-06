@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from enum import Enum, auto
 from typing import Optional, Tuple, Dict, Any, List
 import random
+import winsound
 
 import pyautogui
 import pydirectinput
@@ -17,7 +18,7 @@ from pynput import keyboard
 from config import (
     STATE_CHECK_INTERVAL, SHORT_DELAY, 
     LONG_DELAY, CLICK_DELAY, STUCK_DETECTION_THRESHOLD,
-    SKILL_COORDS, DEFAULT_SKILL, RUN_TIMEOUT
+    SKILL_COORDS, DEFAULT_SKILL, RUN_TIMEOUT, BOSS_CHECK_FRAMES, CONCEDE_RETRY_DELAY
 )
 from config_loader import load_mission_config, load_troop_data, ConfigError
 from window_capture import WindowCapture
@@ -87,6 +88,9 @@ class BattleStateMachine:
         self.concede_count = 0
         self.last_run_time = time.time() # Reset on each completed run; drives the concede timeout
         self.conceded = False # Set when we concede so the defeat screen isn't counted as a run
+        self.reroll_count = 0
+        self.reroll_pending = False # Boss missing: concede once the battle has started
+        self.last_concede_time = 0.0
 
         # Determine mission config path from environment or default
         mission_config = os.getenv("MISSION_CONFIG")
@@ -108,6 +112,7 @@ class BattleStateMachine:
         self.enemy_prio = self.mission_config["enemy_priority"]
         self.skill_prio = self.mission_config["skill_priorities"]
         self.check_waves = self.mission_config["check_waves"]
+        self.boss = self.mission_config["boss"]
 
         logger.debug(f"Mission Config Loaded: {self.mission_config['mission_name']}")
         logger.debug(f"Troop Data Loaded: {len(self.troop_data)} units")
@@ -281,6 +286,7 @@ class BattleStateMachine:
         self.was_animating = False
         self.awaiting_turn_start = False
         self.conceded = False
+        self.reroll_pending = False
 
         # Load a fresh copy of the initial moves queue
         self.initial_moves_queue = list(self.mission_config.get("initial_moves", []))
@@ -385,22 +391,59 @@ class BattleStateMachine:
         time.sleep(LONG_DELAY)
         return True
 
+    def _find_boss(self, screenshot: np.ndarray) -> Optional[MatchResult]:
+        """Look for the mission's boss, re-capturing a few frames since enemies animate on the deploy screen."""
+        for frame in range(BOSS_CHECK_FRAMES):
+            if frame > 0:
+                time.sleep(SHORT_DELAY)
+                screenshot = self.window_capture.capture()
+            boss = self.matcher.match_template(screenshot, self.boss["template"])
+            if boss:
+                return boss
+        return None
+
+    def _check_boss(self, screenshot: np.ndarray) -> bool:
+        """On the deploy screen: pause if the boss should be left to the user. Returns True to hold off on Fight.
+
+        Without the boss, flag a re-roll: the bot fights and then concedes once the battle has started.
+        """
+        boss = self._find_boss(screenshot)
+        if not boss:
+            if not self.reroll_pending:
+                logger.info(f"No {self.boss['template']} on this wave. Starting the battle to concede and re-roll.")
+            self.reroll_pending = True
+            return False
+        if self.boss["on_found"] == "fight":
+            logger.info(f"Found {boss.name} (confidence {boss.confidence:.2f}). Fighting.")
+            return False
+        self._pause_for_user(f"Found {boss.name} (confidence {boss.confidence:.2f}). Your turn: press 'u' to resume the bot.")
+        return True
+
+    def _pause_for_user(self, message: str):
+        self.paused = True
+        # Resuming re-detects the current screen as a fresh state, so a new deploy screen is checked again.
+        self.state = BattleState.UNKNOWN
+        logger.warning(message)
+        print(f"\n!! {message}")
+        winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+
     def _concede(self, screenshot: np.ndarray) -> bool:
-        """Give up on a stuck battle by clicking the white flag. Returns True if clicked."""
+        """Concede the battle by clicking the white flag. Returns True if clicked.
+
+        Refuses while the Fight button shows: conceding from the deploy screen leaves the mission.
+        """
         match = self.matcher.match_template(screenshot, "concede")
-        if not match:
-            logger.debug("Run timed out but concede button not visible. Continuing normal step.")
+        if not match or self._find_ui(screenshot, "fight_button"):
+            logger.debug("Concede button not visible, or still on the deploy screen. Not conceding.")
             return False
 
-        elapsed = time.time() - self.last_run_time
-        logger.warning(f"No run completed in {elapsed:.0f}s (limit {RUN_TIMEOUT:.0f}s). Conceding battle.")
         # First click opens the retreat prompt, second click confirms it
         self.click_match(match)
         time.sleep(2 * SHORT_DELAY)
         self.click_match(match)
-        self.concede_count += 1
         self.conceded = True
         self.pending_action = None
+        self.last_concede_time = time.time()
         # Restart the timer so we retry after another full timeout if the click didn't take
         self.last_run_time = time.time()
         time.sleep(LONG_DELAY)
@@ -417,6 +460,8 @@ class BattleStateMachine:
 
             # Hang/desync failsafe: concede if a run takes too long
             if time.time() - self.last_run_time > RUN_TIMEOUT and self._concede(screenshot):
+                logger.warning(f"No run completed within {RUN_TIMEOUT:.0f}s. Conceded the battle.")
+                self.concede_count += 1
                 return
 
             new_state, match = self.determine_state(screenshot)
@@ -461,9 +506,19 @@ class BattleStateMachine:
                 self.state = new_state
                 self.last_state_change = time.time()
 
+            # Boss re-roll: concede once the battle has started; retry if the defeat screen hasn't come up
+            in_battle = self.state in (BattleState.EXECUTE_MOVE, BattleState.ANIMATING)
+            if (self.reroll_pending and in_battle
+                    and time.time() - self.last_concede_time > CONCEDE_RETRY_DELAY
+                    and self._concede(screenshot)):
+                logger.info("Conceded to re-roll for the boss.")
+                return
+
             # Execute behavior
             if self.state == BattleState.PRE_BATTLE and match:
                 if self.check_waves and self._show_next_wave(screenshot):
+                    return
+                if self.boss and self._check_boss(screenshot):
                     return
                 self.click_match(match)
                 time.sleep(SHORT_DELAY)
@@ -537,7 +592,11 @@ class BattleStateMachine:
                     # Increment run count
                     if match.name == "finish_ok":
                         self.last_run_time = time.time()
-                        if self.conceded:
+                        if self.conceded and self.reroll_pending:
+                            self.conceded = False
+                            self.reroll_count += 1
+                            logger.info(f"Re-roll #{self.reroll_count} done.")
+                        elif self.conceded:
                             self.conceded = False
                             logger.info(f"Conceded battle closed ({self.concede_count} conceded so far).")
                         else:
@@ -570,6 +629,8 @@ class BattleStateMachine:
         print("=" * 60)
         print(f"Total Runs: {self.run_count}")
         print(f"Conceded Runs: {self.concede_count}")
+        if self.boss:
+            print(f"Boss Re-rolls: {self.reroll_count}")
         print(f"Elapsed Time: {hours:02d}:{minutes:02d}:{seconds:02d}")
         print(f"Average Time per Run: {duration / self.run_count:.2f} seconds" if self.run_count > 0 else "Average Time per Run: N/A")
         print("-" * 60)

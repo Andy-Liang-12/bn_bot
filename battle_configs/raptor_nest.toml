@@ -16,3 +16,7 @@ heavy = [1, 2]
 [rewards]
 gold = 2430
 stone = 150
+
+[boss]
+template = "raptor_lord"
+on_found = "pause"

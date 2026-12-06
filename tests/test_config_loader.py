@@ -91,6 +91,18 @@ class ConfigLoaderTest(unittest.TestCase):
         self.assert_mission_rejected(text.replace("check_waves = true", 'check_waves = "true"'),
                                      "check_waves must be true or false")
 
+    def test_boss_table(self):
+        boss = '\n[boss]\ntemplate = "sw_warrior"\non_found = "pause"\n'
+        self.assertEqual(self.load_mission(VALID_MISSION + boss)["boss"],
+                         {"template": "sw_warrior", "on_found": "pause"})
+        self.assertIsNone(self.load_mission(VALID_MISSION)["boss"])
+        self.assert_mission_rejected(VALID_MISSION + boss.replace('"pause"', '"wait"'),
+                                     "boss.on_found must be one of")
+        self.assert_mission_rejected(VALID_MISSION + boss.replace('"sw_warrior"', '"heavy"'),
+                                     "boss.template: 'heavy' is not a registered 'enemies' template")
+        self.assert_mission_rejected(VALID_MISSION + boss.replace('on_found = "pause"\n', ''),
+                                     "boss: missing 'on_found'")
+
     def test_bool_skill_id_rejected(self):
         self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = true"),
                                      "must be an integer skill id")

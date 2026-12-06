@@ -16,8 +16,9 @@ Global constants:
 - Paths, window title, match-threshold bounds.
 - Timing: `CLICK_DELAY` (mouse hold), `SHORT_DELAY`, `LONG_DELAY`, `STATE_CHECK_INTERVAL` (loop tick), `RUN_TIMEOUT` (concede failsafe).
 - `SKILL_COORDS`: window-relative skill buttons, keyed by integer skill id. `DEFAULT_SKILL` is the skill already selected when a troop is clicked, so it needs no button click.
-- `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset`.
+- `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset` and `color` (see [Vision](vision.md#template-matching-templatematcher)).
 - `BATTLE_CONFIGS_DIR`, `TROOP_DATA_PATH`: where the config files live.
+- `CONCEDE_RETRY_DELAY`, `BOSS_CHECK_FRAMES`: boss re-roll timing (see [Boss hunting](state_machine.md#boss-hunting)).
 
 ## Loading and validation (`config_loader.py`)
 
@@ -42,6 +43,7 @@ Tests: `python -m unittest discover tests`.
 | `mission_name` | yes | Used in logs |
 | `pass_button` | yes | Inactive-Pass `battle` template that marks `ANIMATING` for this mission (`pass_inactive_gantas` or `pass_inactive_sarin`) |
 | `check_waves` | no (default `false`) | Before clicking Fight, click the next-wave arrow until the last wave is showing. Set it for multi-wave missions. |
+| `boss` | no | `[boss]` table: `template` (an `enemies` template) and `on_found` (`"pause"` or `"fight"`). The bot re-rolls the mission until the boss shows on the deployment screen, then pauses for the user or fights. See [Boss hunting](state_machine.md#boss-hunting). |
 | `initial_moves` | no (default `[]`) | Opener list: `{ troop, skill, target, type }`. `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
 | `troop_priority` | yes, non-empty | Troop templates, in the order troops act. Also the discovery whitelist. |
 | `enemy_priority` | yes, non-empty | Enemy templates, in the order they're targeted |

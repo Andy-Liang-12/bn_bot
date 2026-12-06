@@ -64,5 +64,25 @@ class WaveArrowMatchTest(unittest.TestCase):
         self.assertEqual(self.matcher.match_multiple(flat, "wave_arrow"), [])
 
 
+class ColorTemplateTest(unittest.TestCase):
+    """The Raptor Lord is a recolored orange raptor: only color matching tells them apart."""
+
+    def setUp(self):
+        self.matcher = TemplateMatcher()
+
+    def test_boss_found(self):
+        image = cv2.imread(str(FIXTURES / "raptor_lord.png"))
+        self.assertIsNotNone(self.matcher.match_template(image, "raptor_lord"))
+
+    def test_recolored_raptor_not_matched(self):
+        image = cv2.imread(str(FIXTURES / "orange_raptor.png"))
+        self.assertIsNone(self.matcher.match_template(image, "raptor_lord"))
+
+    def test_whitelist_matches_color_template(self):
+        image = cv2.imread(str(FIXTURES / "raptor_lord.png"))
+        names = [m.name for m in self.matcher.match_whitelist(image, ["raptor_lord"], multiple=True)]
+        self.assertEqual(names, ["raptor_lord"])
+
+
 if __name__ == "__main__":
     unittest.main()

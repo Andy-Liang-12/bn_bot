@@ -13,6 +13,7 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 ## Template matching (`TemplateMatcher`)
 
 - Templates are loaded once, in grayscale, and cached. Screenshots are converted to grayscale before matching.
+- **Color templates:** a template registered with `"color": True` is loaded and matched in BGR instead. Use it for units that mostly differ by color: the Raptor Lord is a recolored orange raptor, and its grayscale template scores about 0.905 on orange raptors against 0.97 on the boss, while in color orange raptors score at most 0.76. Color matching takes about 2.5× as long (about 0.4s full-screen). `match_whitelist` passes color templates the BGR screenshot.
 - **Masked templates:** a template PNG with transparent pixels is matched only on its opaque pixels, so the background behind a non-rectangular element (like the wave arrow) doesn't affect the score. Templates with no transparent pixels match the whole rectangle. Masked scores are undefined where the screenshot under the mask is a flat colour; those are set to 0, otherwise they hide real matches elsewhere.
 - Matching uses OpenCV `TM_CCOEFF_NORMED`. A match counts if its score is ≥ the template's `threshold` in `config.TEMPLATES`.
 - `MatchResult.center` is the click point: the match center plus the template's optional `click_offset`. The offset exists for sprites whose clickable tile isn't under the template.

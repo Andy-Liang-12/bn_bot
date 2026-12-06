@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import cv2
 
-from config import TEMPLATES, get_template_path, get_template_threshold, get_template_offset
+from config import TEMPLATES, get_template_path, get_template_threshold, get_template_offset, is_template_color
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class TemplateMatcher:
         self._mask_cache = {}  # name -> mask for templates saved with transparency, else None
 
     def _load_template(self, name: str) -> Optional[np.ndarray]:
-        """Load and cache a template image in grayscale."""
+        """Load and cache a template image, in grayscale unless it is registered as a color template."""
         if name in self._template_cache:
             return self._template_cache[name]
         
@@ -55,16 +55,21 @@ class TemplateMatcher:
             return None
         
         try:
-            # Load as grayscale for significant performance boost
-            template = cv2.imread(str(template_path), cv2.IMREAD_GRAYSCALE)
+            # Grayscale is faster; color templates are for units that differ from others mainly by color
+            is_color = is_template_color(name)
+            template = cv2.imread(str(template_path), cv2.IMREAD_COLOR if is_color else cv2.IMREAD_GRAYSCALE)
             if template is None:
                 logger.error(f"Failed to load template: {template_path}")
                 return None
             
             self._template_cache[name] = template
-            self._mask_cache[name] = self._load_mask(template_path)
-            mask_tag = " with mask" if self._mask_cache[name] is not None else ""
-            logger.debug(f"Loaded template (Grayscale{mask_tag}): {name} ({template.shape[1]}x{template.shape[0]})")
+            mask = self._load_mask(template_path)
+            if mask is not None and is_color:
+                mask = cv2.merge([mask, mask, mask])
+            self._mask_cache[name] = mask
+            mask_tag = " with mask" if mask is not None else ""
+            mode = "Color" if is_color else "Grayscale"
+            logger.debug(f"Loaded template ({mode}{mask_tag}): {name} ({template.shape[1]}x{template.shape[0]})")
             return template
             
         except Exception as e:
@@ -82,14 +87,23 @@ class TemplateMatcher:
             return None
         return np.where(alpha > 0, 255, 0).astype(np.uint8)
 
-    def _match_scores(self, gray_target: np.ndarray, name: str, template: np.ndarray) -> np.ndarray:
+    def _match_scores(self, target: np.ndarray, name: str, template: np.ndarray) -> np.ndarray:
         """TM_CCOEFF_NORMED score map, using the template's mask if it has one."""
+        target = self._prepare_target(target, name)
         mask = self._mask_cache.get(name)
         if mask is None:
-            return cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED)
-        scores = cv2.matchTemplate(gray_target, template, cv2.TM_CCOEFF_NORMED, mask=mask)
+            return cv2.matchTemplate(target, template, cv2.TM_CCOEFF_NORMED)
+        scores = cv2.matchTemplate(target, template, cv2.TM_CCOEFF_NORMED, mask=mask)
         # Masked scores are NaN/inf where the image under the mask is uniform; treat those as no match.
         return np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
+
+    def _prepare_target(self, image: np.ndarray, name: str) -> np.ndarray:
+        """Grayscale for grayscale templates; color templates need the BGR screenshot."""
+        if not is_template_color(name):
+            return self._get_grayscale(image)
+        if image.ndim != 3:
+            raise ValueError(f"Color template '{name}' needs a BGR screenshot, got a grayscale one")
+        return image
 
     def _get_grayscale(self, image: np.ndarray) -> np.ndarray:
         """Helper to ensure an image is grayscale."""
@@ -131,9 +145,7 @@ class TemplateMatcher:
             return None
         
         try:
-            gray_target = self._get_grayscale(target)
-            
-            result = self._match_scores(gray_target, name, template)
+            result = self._match_scores(target, name, template)
             min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
             
             threshold = get_template_threshold(name)
@@ -185,8 +197,7 @@ class TemplateMatcher:
 
         try:
             # 3. GRAYSCALE
-            gray_target = self._get_grayscale(target)
-            res = self._match_scores(gray_target, name, template)
+            res = self._match_scores(target, name, template)
             
             # 4. NMS PREP
             actual_threshold = threshold or get_template_threshold(name)
@@ -257,11 +268,11 @@ class TemplateMatcher:
 
             if multiple:
                 # For enemies/troops where there might be more than one
-                matches = self.match_multiple(gray_screenshot, name)
+                matches = self.match_multiple(screenshot if is_template_color(name) else gray_screenshot, name)
                 results.extend(matches)
             else:
                 # For single UI elements
-                match = self.match_template(gray_screenshot, name)
+                match = self.match_template(screenshot if is_template_color(name) else gray_screenshot, name)
                 if match:
                     results.append(match)
         

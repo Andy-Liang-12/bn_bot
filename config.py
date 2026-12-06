@@ -24,7 +24,9 @@ LONG_DELAY = 0.8
 STATE_CHECK_INTERVAL = 0.15
 MAX_STATE_RETRIES = 10
 STUCK_DETECTION_THRESHOLD = 20.0
-RUN_TIMEOUT = 45.0 # Max time (s) between completed runs before conceding the battle
+RUN_TIMEOUT = 9999.0 # Max time (s) between completed runs before conceding the battle
+CONCEDE_RETRY_DELAY = 5.0 # Wait (s) before conceding again if the defeat screen hasn't appeared
+BOSS_CHECK_FRAMES = 3 # Frames checked for the boss before deciding it's absent
 
 # Hardcoded coordinates for skill buttons at the bottom of the screen
 SKILL_COORDS = {
@@ -77,6 +79,7 @@ TEMPLATES = {
     "raider_skirmisher": {"category": "enemies", "threshold": 0.90},
     "sw_warrior": {"category": "enemies", "threshold": 0.85, "click_offset": (0, 20)},
     "sw_striker": {"category": "enemies", "threshold": 0.85, "click_offset": (-30, 120)},
+    "raptor_lord": {"category": "enemies", "threshold": 0.90, "color": True},
 }
 
 
@@ -93,6 +96,11 @@ def get_template_threshold(name: str) -> float:
     if name not in TEMPLATES:
         raise KeyError(f"Unknown template: {name}")
     return TEMPLATES[name]["threshold"]
+
+
+def is_template_color(name: str) -> bool:
+    """Whether a template is matched in color (for units told apart by color) instead of grayscale."""
+    return TEMPLATES.get(name, {}).get("color", False)
 
 
 def get_template_offset(name: str) -> tuple[int, int]:

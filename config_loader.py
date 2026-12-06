@@ -9,12 +9,14 @@ from typing import Any, Dict, List
 
 from config import TEMPLATES, SKILL_COORDS, BATTLE_CONFIGS_DIR, TROOP_DATA_PATH
 
-MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "initial_moves", "troop_priority",
+MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "boss", "initial_moves", "troop_priority",
                 "enemy_priority", "skill_priorities", "rewards"}
 OPENER_KEYS = {"troop", "skill", "target", "type"}
 OPENER_TYPES = {"template", "coordinate"}
 SKILL_KEYS = {"cooldown", "type"}
 ATTACK_TYPES = {"click", "drag"}
+BOSS_KEYS = {"template", "on_found"}
+BOSS_ACTIONS = {"pause", "fight"}
 
 
 class ConfigError(Exception):
@@ -26,6 +28,7 @@ def load_mission_config(name: str, configs_dir: Path = BATTLE_CONFIGS_DIR) -> Di
     mission = _read_toml(path)
     _raise_if_errors(path, _mission_errors(mission))
     mission.setdefault("check_waves", False)
+    mission.setdefault("boss", None)
     mission.setdefault("initial_moves", [])
     mission.setdefault("rewards", {})
     return mission
@@ -94,6 +97,8 @@ def _mission_errors(mission: Dict[str, Any]) -> List[str]:
         errors.append("mission_name must be a string")
     if not isinstance(mission.get("check_waves", False), bool):
         errors.append(f"check_waves must be true or false, got {mission['check_waves']!r}")
+    if "boss" in mission:
+        errors += _boss_errors(mission["boss"])
     errors += _template_errors("pass_button", mission.get("pass_button"), "battle")
     errors += _template_list_errors("troop_priority", mission.get("troop_priority"), "troops")
     errors += _template_list_errors("enemy_priority", mission.get("enemy_priority"), "enemies")
@@ -125,6 +130,18 @@ def _mission_errors(mission: Dict[str, Any]) -> List[str]:
     else:
         errors += [f"rewards.{resource} must be an integer, got {amount!r}"
                    for resource, amount in rewards.items() if not _is_int(amount)]
+    return errors
+
+
+def _boss_errors(boss: Any) -> List[str]:
+    if not isinstance(boss, dict):
+        return ["boss must be a table"]
+    errors = _unknown_key_errors("boss", boss, BOSS_KEYS)
+    errors += [f"boss: missing '{key}'" for key in BOSS_KEYS if key not in boss]
+    if "template" in boss:
+        errors += _template_errors("boss.template", boss["template"], "enemies")
+    if "on_found" in boss and boss["on_found"] not in BOSS_ACTIONS:
+        errors.append(f"boss.on_found must be one of {sorted(BOSS_ACTIONS)}, got {boss['on_found']!r}")
     return errors
 
 

@@ -46,7 +46,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 ## Behaviour per state
 
-**`PRE_BATTLE`** — if the mission sets `check_waves`, step through the waves first: while the next-wave arrow (`wave_arrow`) is visible, click it and wait `LONG_DELAY`, one click per tick. When the arrow is gone, the last wave is showing. Then click the Fight button. The arrow switches waves within about half a second in-game. If clicking it ever stops working, the bot keeps clicking until the run-timeout concede. The arrow uses the ROI cache: the first check is a full-screen scan (about 0.5s in testing), later ones take about 5ms. The bot doesn't deploy troops: they're deployed manually, and the game remembers the last deployment for each new battle. Entering this state resets battle state (cooldowns, `has_acted`, opener queue, pending action, concede flag). Troop positions are kept.
+**`PRE_BATTLE`** — if the mission sets `check_waves`, step through the waves first: while the next-wave arrow (`wave_arrow`) is visible, click it and wait `LONG_DELAY`, one click per tick. When the arrow is gone, the last wave is showing. If the mission has a `boss`, check for it next (see [Boss hunting](#boss-hunting)). Then click the Fight button. The arrow switches waves within about half a second in-game. If clicking it ever stops working, the bot keeps clicking until the run-timeout concede. The arrow uses the ROI cache: the first check is a full-screen scan (about 0.5s in testing), later ones take about 5ms. The bot doesn't deploy troops: they're deployed manually, and the game remembers the last deployment for each new battle. Entering this state resets battle state (cooldowns, `has_acted`, opener queue, pending action, concede flag). Troop positions are kept.
 
 **`EXECUTE_MOVE`**
 1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.
@@ -69,10 +69,18 @@ Clicks get a random ±5px offset.
 
 ## Concede failsafe
 
-If no run completes within `RUN_TIMEOUT` seconds, the bot looks for the white flag (`concede` template). If the flag is visible, the bot clicks it twice (2× `SHORT_DELAY` apart) to open and confirm the retreat. The normal `POST_BATTLE` handling then clicks OK. Conceded battles count toward `concede_count` instead of `run_count`. If the flag isn't visible, the step continues normally and the check repeats next tick. The flag is also visible on the deployment screen, so a bot stuck there will concede too.
+If no run completes within `RUN_TIMEOUT` seconds, the bot looks for the white flag (`concede` template). If the flag is visible, the bot clicks it twice (2× `SHORT_DELAY` apart) to open and confirm the retreat. The normal `POST_BATTLE` handling then clicks OK. Conceded battles count toward `concede_count` instead of `run_count`. If the flag isn't visible, the step continues normally and the check repeats next tick. `_concede()` refuses while the Fight button is visible: the flag also shows on the deployment screen, and conceding there leaves the mission.
 
 The timer restarts on each counted `finish_ok`, after each concede, and on resume from pause.
 
+## Boss hunting
+
+For a mission with a `boss` table, the deployment screen (on the last wave, if `check_waves` is set) is checked for the boss template. Enemies animate there, so up to `BOSS_CHECK_FRAMES` frames are checked before the boss counts as absent.
+
+- **Found, `on_found = "pause"`:** the bot pauses, beeps, and leaves the battle to the user. It resets its state to `UNKNOWN`, so after `u` the next deployment screen is treated as new and checked again.
+- **Found, `on_found = "fight"`:** the bot clicks Fight and plays the battle as usual.
+- **Not found:** the bot re-rolls. It sets `reroll_pending`, clicks Fight, and concedes once the state is `EXECUTE_MOVE` or `ANIMATING`. If the defeat screen hasn't appeared after `CONCEDE_RETRY_DELAY`, it concedes again. The defeat screen's OK counts toward `reroll_count`, and the game returns to the deployment screen with a new roll.
+
 ## Session summary
 
-Printed on exit: total runs, conceded runs, elapsed time, average time per run, and rewards (mission `rewards` × `run_count`).
+Printed on exit: total runs, conceded runs, boss re-rolls (missions with a `boss`), elapsed time, average time per run, and rewards (mission `rewards` × `run_count`).
