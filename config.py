@@ -25,8 +25,8 @@ STATE_CHECK_INTERVAL = 0.15
 MAX_STATE_RETRIES = 10
 STUCK_DETECTION_THRESHOLD = 20.0
 RUN_TIMEOUT = 9999.0 # Max time (s) between completed runs before conceding the battle
-CONCEDE_RETRY_DELAY = 5.0 # Wait (s) before conceding again if the defeat screen hasn't appeared
-BOSS_CHECK_FRAMES = 3 # Frames checked for the boss before deciding it's absent
+CONCEDE_RETRY_DELAY = 2.0 # Wait (s) for the defeat screen after a re-roll concede before conceding again
+BOSS_CHECK_FRAMES = 2 # Frames checked back to back for the boss before deciding it's absent
 
 # Hardcoded coordinates for skill buttons at the bottom of the screen
 SKILL_COORDS = {
@@ -79,7 +79,7 @@ TEMPLATES = {
     "raider_skirmisher": {"category": "enemies", "threshold": 0.90},
     "sw_warrior": {"category": "enemies", "threshold": 0.85, "click_offset": (0, 20)},
     "sw_striker": {"category": "enemies", "threshold": 0.85, "click_offset": (-30, 120)},
-    "raptor_lord": {"category": "enemies", "threshold": 0.90, "color": True},
+    "raptor_lord": {"category": "enemies", "threshold": 0.92, "color": True},
 }
 
 

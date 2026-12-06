@@ -32,6 +32,15 @@ enemy_priority = ["sw_warrior"]
 umg = [1]
 """
 
+LOOP = """
+[loop]
+times = 3
+moves = [
+  { troop = "umg", skill = 1, target = [1144, 451], type = "coordinate" },
+  { pass = 1 },
+]
+"""
+
 VALID_TROOPS = """
 [heavy.skills]
 1 = { cooldown = 3 }
@@ -102,6 +111,33 @@ class ConfigLoaderTest(unittest.TestCase):
                                      "boss.template: 'heavy' is not a registered 'enemies' template")
         self.assert_mission_rejected(VALID_MISSION + boss.replace('on_found = "pause"\n', ''),
                                      "boss: missing 'on_found'")
+
+    def test_pass_step(self):
+        text = VALID_MISSION.replace("initial_moves = [\n", "initial_moves = [\n  { pass = 2 },\n")
+        self.assertEqual(self.load_mission(text)["initial_moves"][0], {"pass": 2})
+        for bad, expected in [("{ pass = 0 }", "initial_moves[0].pass must be a positive integer"),
+                              ('{ pass = "1" }', "initial_moves[0].pass must be a positive integer"),
+                              ("{ pass = true }", "initial_moves[0].pass must be a positive integer"),
+                              ('{ pass = 1, troop = "tk" }', "initial_moves[0]: unknown key 'troop'")]:
+            with self.subTest(step=bad):
+                self.assert_mission_rejected(text.replace("{ pass = 2 }", bad), expected)
+
+    def test_loop_table(self):
+        loop = self.load_mission(VALID_MISSION + LOOP)["loop"]
+        self.assertEqual(loop["times"], 3)
+        self.assertEqual(loop["moves"][1], {"pass": 1})
+        self.assertIsNone(self.load_mission(VALID_MISSION)["loop"])
+        for bad, good, expected in [
+                ("times = 3", "times = 0", "loop.times must be a positive integer"),
+                ("times = 3", 'times = "3"', "loop.times must be a positive integer"),
+                ("times = 3\n", "", "loop: missing 'times'"),
+                ("times = 3", "times = 3\nrepeat = 2", "loop: unknown key 'repeat'"),
+                ('troop = "umg"', 'troop = "heavy"', "loop.moves[0].troop: 'heavy' is not in troop_priority"),
+                ("{ pass = 1 }", "{ pass = -1 }", "loop.moves[1].pass must be a positive integer")]:
+            with self.subTest(change=good):
+                self.assert_mission_rejected(VALID_MISSION + LOOP.replace(bad, good), expected)
+        self.assert_mission_rejected(VALID_MISSION + "\n[loop]\ntimes = 1\nmoves = []\n",
+                                     "loop.moves must be a non-empty list")
 
     def test_bool_skill_id_rejected(self):
         self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = true"),

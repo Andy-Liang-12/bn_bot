@@ -9,9 +9,11 @@ from typing import Any, Dict, List
 
 from config import TEMPLATES, SKILL_COORDS, BATTLE_CONFIGS_DIR, TROOP_DATA_PATH
 
-MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "boss", "initial_moves", "troop_priority",
+MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "boss", "initial_moves", "loop", "troop_priority",
                 "enemy_priority", "skill_priorities", "rewards"}
 OPENER_KEYS = {"troop", "skill", "target", "type"}
+PASS_KEYS = {"pass"}
+LOOP_KEYS = {"times", "moves"}
 OPENER_TYPES = {"template", "coordinate"}
 SKILL_KEYS = {"cooldown", "type"}
 ATTACK_TYPES = {"click", "drag"}
@@ -30,6 +32,7 @@ def load_mission_config(name: str, configs_dir: Path = BATTLE_CONFIGS_DIR) -> Di
     mission.setdefault("check_waves", False)
     mission.setdefault("boss", None)
     mission.setdefault("initial_moves", [])
+    mission.setdefault("loop", None)
     mission.setdefault("rewards", {})
     return mission
 
@@ -120,9 +123,10 @@ def _mission_errors(mission: Dict[str, Any]) -> List[str]:
     openers = mission.get("initial_moves", [])
     if not isinstance(openers, list):
         errors.append("initial_moves must be a list")
-        openers = []
-    for i, move in enumerate(openers):
-        errors += _opener_errors(f"initial_moves[{i}]", move, troop_priority)
+    else:
+        errors += _move_list_errors("initial_moves", openers, troop_priority)
+    if "loop" in mission:
+        errors += _loop_errors(mission["loop"], troop_priority)
 
     rewards = mission.get("rewards", {})
     if not isinstance(rewards, dict):
@@ -145,9 +149,41 @@ def _boss_errors(boss: Any) -> List[str]:
     return errors
 
 
+def _loop_errors(loop: Any, troop_priority: List[str]) -> List[str]:
+    if not isinstance(loop, dict):
+        return ["loop must be a table"]
+    errors = _unknown_key_errors("loop", loop, LOOP_KEYS)
+    errors += [f"loop: missing '{key}'" for key in LOOP_KEYS if key not in loop]
+    if "times" in loop and not (_is_int(loop["times"]) and loop["times"] >= 1):
+        errors.append(f"loop.times must be a positive integer, got {loop['times']!r}")
+    if "moves" in loop:
+        if not isinstance(loop["moves"], list) or not loop["moves"]:
+            errors.append("loop.moves must be a non-empty list")
+        else:
+            errors += _move_list_errors("loop.moves", loop["moves"], troop_priority)
+    return errors
+
+
+def _move_list_errors(where: str, moves: List[Any], troop_priority: List[str]) -> List[str]:
+    errors = []
+    for i, move in enumerate(moves):
+        errors += _opener_errors(f"{where}[{i}]", move, troop_priority)
+    return errors
+
+
+def _pass_errors(where: str, step: Dict[str, Any]) -> List[str]:
+    errors = _unknown_key_errors(where, step, PASS_KEYS)
+    turns = step["pass"]
+    if not (_is_int(turns) and turns >= 1):
+        errors.append(f"{where}.pass must be a positive integer (turns to pass), got {turns!r}")
+    return errors
+
+
 def _opener_errors(where: str, move: Any, troop_priority: List[str]) -> List[str]:
     if not isinstance(move, dict):
         return [f"{where} must be a table"]
+    if "pass" in move:
+        return _pass_errors(where, move)
     errors = _unknown_key_errors(where, move, OPENER_KEYS)
     errors += [f"{where}: missing '{key}'" for key in OPENER_KEYS if key not in move]
     if errors:

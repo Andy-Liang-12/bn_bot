@@ -30,7 +30,7 @@ A file is rejected if it:
 - is missing a required key, or a value has the wrong type. Integers must be TOML integers: `"1"`, `1.0`, and `true` are rejected;
 - names a template that isn't registered in `config.TEMPLATES` under the expected category;
 - uses a skill id with no button in `SKILL_COORDS`;
-- has an opener whose troop isn't in `troop_priority`. Discovery only finds `troop_priority` troops, so that opener could never run.
+- has an opener or loop move whose troop isn't in `troop_priority`. Discovery only finds `troop_priority` troops, so that move could never run.
 
 Skill ids are integers everywhere. `skill_priorities` may list troops that aren't in `troop_priority`; those entries are unused.
 
@@ -44,7 +44,8 @@ Tests: `python -m unittest discover tests`.
 | `pass_button` | yes | Inactive-Pass `battle` template that marks `ANIMATING` for this mission (`pass_inactive_gantas` or `pass_inactive_sarin`) |
 | `check_waves` | no (default `false`) | Before clicking Fight, click the next-wave arrow until the last wave is showing. Set it for multi-wave missions. |
 | `boss` | no | `[boss]` table: `template` (an `enemies` template) and `on_found` (`"pause"` or `"fight"`). The bot re-rolls the mission until the boss shows on the deployment screen, then pauses for the user or fights. See [Boss hunting](state_machine.md#boss-hunting). |
-| `initial_moves` | no (default `[]`) | Opener list: `{ troop, skill, target, type }`. `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
+| `initial_moves` | no (default `[]`) | Opener list, run once per battle. Each step is a move, `{ troop, skill, target, type }`, or a pass, `{ pass = N }` (pass N turns). `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
+| `loop` | no | `[loop]` table: `times` (positive integer) and `moves` (non-empty list of steps in the `initial_moves` format). After the openers, `moves` runs `times` times in a row, then the priority logic takes over. |
 | `troop_priority` | yes, non-empty | Troop templates, in the order troops act. Also the discovery whitelist. |
 | `enemy_priority` | yes, non-empty | Enemy templates, in the order they're targeted |
 | `skill_priorities` | yes, non-empty | `[skill_priorities]` table of `troop = [1, ...]`. Defaults to `[DEFAULT_SKILL]` for unlisted troops. |

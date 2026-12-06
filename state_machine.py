@@ -25,11 +25,25 @@ from window_capture import WindowCapture
 from template_matcher import TemplateMatcher, MatchResult
 
 # Constants
+pyautogui.PAUSE = 0.05
+pydirectinput.PAUSE = 0.05
+
 EXIT_KEY = keyboard.Key.esc
 PAUSE_KEY = 'p'
 UNPAUSE_KEY = 'u'
 CENTER = (1234, 409) # Center of enemy side
 # CENTER = (1082, 483)
+
+def build_move_queue(initial_moves: List[Dict], loop: Optional[Dict]) -> List[Dict]:
+    """Openers, then the loop's moves `times` times. A { pass = N } step becomes N single passes."""
+    moves = initial_moves + (loop["moves"] * loop["times"] if loop else [])
+    queue = []
+    for move in moves:
+        if "pass" in move:
+            queue += [{"pass": 1}] * move["pass"]
+        else:
+            queue.append(move)
+    return queue
 
 def setup_logging():
     # 1. Load settings (Assumes load_dotenv() was called before this!)
@@ -90,7 +104,7 @@ class BattleStateMachine:
         self.conceded = False # Set when we concede so the defeat screen isn't counted as a run
         self.reroll_count = 0
         self.reroll_pending = False # Boss missing: concede once the battle has started
-        self.last_concede_time = 0.0
+        self.concede_clicked_at = None # When the re-roll concede was clicked; None until then
 
         # Determine mission config path from environment or default
         mission_config = os.getenv("MISSION_CONFIG")
@@ -107,7 +121,7 @@ class BattleStateMachine:
 
         self.rewards_config = self.mission_config["rewards"]
         self.pass_button_type = self.mission_config["pass_button"]
-        self.initial_moves_queue = list(self.mission_config["initial_moves"])
+        self.initial_moves_queue = build_move_queue(self.mission_config["initial_moves"], self.mission_config["loop"])
         self.troop_prio = self.mission_config["troop_priority"]
         self.enemy_prio = self.mission_config["enemy_priority"]
         self.skill_prio = self.mission_config["skill_priorities"]
@@ -287,9 +301,9 @@ class BattleStateMachine:
         self.awaiting_turn_start = False
         self.conceded = False
         self.reroll_pending = False
+        self.concede_clicked_at = None
 
-        # Load a fresh copy of the initial moves queue
-        self.initial_moves_queue = list(self.mission_config.get("initial_moves", []))
+        self.initial_moves_queue = build_move_queue(self.mission_config["initial_moves"], self.mission_config["loop"])
 
         for troop in self.deployed_troops:
             troop["has_acted"] = False
@@ -378,6 +392,11 @@ class BattleStateMachine:
         else:
             logger.warning(f"Opener target {target} not found! Skipping move.")
 
+    def _pass_turn(self, pass_button: MatchResult):
+        self.click_match(pass_button)
+        self.awaiting_turn_start = True
+        time.sleep(SHORT_DELAY)
+
     def _show_next_wave(self, screenshot: np.ndarray) -> bool:
         """Click the next-wave arrow if it's showing. Returns True if clicked.
 
@@ -388,14 +407,13 @@ class BattleStateMachine:
             return False
         logger.info("Next-wave arrow visible. Showing the next wave.")
         self.click_match(arrow)
-        time.sleep(LONG_DELAY)
+        time.sleep(SHORT_DELAY)
         return True
 
     def _find_boss(self, screenshot: np.ndarray) -> Optional[MatchResult]:
-        """Look for the mission's boss, re-capturing a few frames since enemies animate on the deploy screen."""
+        """Look for the mission's boss, re-capturing frames back to back since enemies animate on the deploy screen."""
         for frame in range(BOSS_CHECK_FRAMES):
             if frame > 0:
-                time.sleep(SHORT_DELAY)
                 screenshot = self.window_capture.capture()
             boss = self.matcher.match_template(screenshot, self.boss["template"])
             if boss:
@@ -443,11 +461,21 @@ class BattleStateMachine:
         self.click_match(match)
         self.conceded = True
         self.pending_action = None
-        self.last_concede_time = time.time()
         # Restart the timer so we retry after another full timeout if the click didn't take
         self.last_run_time = time.time()
-        time.sleep(LONG_DELAY)
+        time.sleep(2 * SHORT_DELAY)
         return True
+
+    def _advance_reroll(self, screenshot: np.ndarray):
+        """Concede the re-roll battle, then wait for its defeat screen. Concede again if it doesn't appear in time."""
+        if self.concede_clicked_at is not None:
+            if time.time() - self.concede_clicked_at < CONCEDE_RETRY_DELAY:
+                return
+            logger.warning(f"No defeat screen within {CONCEDE_RETRY_DELAY:.0f}s of conceding. Conceding again.")
+            self.concede_clicked_at = None
+        if self._concede(screenshot):
+            self.concede_clicked_at = time.time()
+            logger.info("Conceded to re-roll for the boss.")
 
     def step(self):
         """Main Observe-Think-Act iteration."""
@@ -506,12 +534,10 @@ class BattleStateMachine:
                 self.state = new_state
                 self.last_state_change = time.time()
 
-            # Boss re-roll: concede once the battle has started; retry if the defeat screen hasn't come up
+            # Boss re-roll: in battle, only concede and wait for the defeat screen
             in_battle = self.state in (BattleState.EXECUTE_MOVE, BattleState.ANIMATING)
-            if (self.reroll_pending and in_battle
-                    and time.time() - self.last_concede_time > CONCEDE_RETRY_DELAY
-                    and self._concede(screenshot)):
-                logger.info("Conceded to re-roll for the boss.")
+            if self.reroll_pending and in_battle:
+                self._advance_reroll(screenshot)
                 return
 
             # Execute behavior
@@ -530,10 +556,14 @@ class BattleStateMachine:
                     self._discover_troops(screenshot)
                     self._on_turn_start() # Initialize flags for Turn 1
 
-                # Check for hardcoded openings
+                # Scripted openers and loop
                 if self.initial_moves_queue:
                     move = self.initial_moves_queue.pop(0)
-                    self._execute_hardcoded_move(move, screenshot)
+                    if "pass" in move:
+                        logger.info("Scripted move: passing the turn.")
+                        self._pass_turn(match)
+                    else:
+                        self._execute_hardcoded_move(move, screenshot)
                     return
 
                 # Identify Enemies
@@ -573,9 +603,7 @@ class BattleStateMachine:
                     
                     # If we reach here, all troops are exhausted
                     logger.debug("All troops exhausted. Passing turn.")
-                    self.click_match(match)
-                    self.awaiting_turn_start = True
-                    time.sleep(SHORT_DELAY)
+                    self._pass_turn(match)
                 else:
                     logger.debug("No enemies found. Clicked on anti-air unit?")
                     # pick a random troop, we should click a unit without an active anti-air attack quickly
@@ -594,6 +622,8 @@ class BattleStateMachine:
                         self.last_run_time = time.time()
                         if self.conceded and self.reroll_pending:
                             self.conceded = False
+                            self.reroll_pending = False
+                            self.concede_clicked_at = None
                             self.reroll_count += 1
                             logger.info(f"Re-roll #{self.reroll_count} done.")
                         elif self.conceded:

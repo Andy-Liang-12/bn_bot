@@ -1,35 +1,28 @@
+import time
 import unittest
 from unittest import mock
 
-import numpy as np
-
 import state_machine
-from state_machine import BattleState, BattleStateMachine
-from template_matcher import MatchResult
+from fake_machine import SCREEN, fake_machine
+from state_machine import BattleState
 
-SCREEN = np.zeros((10, 10, 3), np.uint8)
-
-
-def match(name):
-    return MatchResult(name=name, confidence=0.95, location=(0, 0), size=(10, 10))
+BATTLE = {"pass_active", "concede"}
+ATTACK = {"troop": "umg", "skill": 1, "target": [100, 100], "type": "coordinate"}
 
 
 def machine(visible, on_found="pause"):
-    """A state machine with no window: `visible` is the set of template names on screen."""
-    sm = object.__new__(BattleStateMachine)
+    sm = fake_machine(visible)
     sm.boss = {"template": "raptor_lord", "on_found": on_found}
-    sm.state = BattleState.PRE_BATTLE
-    sm.paused = False
-    sm.reroll_pending = False
-    sm.conceded = False
-    sm.pending_action = None
-    sm.ui_roi_cache = {}
-    sm.roi_padding = 20
-    sm.clicks = []
-    sm.matcher = mock.Mock()
-    sm.matcher.match_template.side_effect = lambda img, name, roi=None: match(name) if name in visible else None
-    sm.window_capture = mock.Mock(capture=mock.Mock(return_value=SCREEN))
-    sm.click_match = lambda m: sm.clicks.append(m.name)
+    return sm
+
+
+def rerolling_battle():
+    """In a battle the bot is re-rolling, with a scripted attack queued and a troop free to make it."""
+    sm = machine(BATTLE)
+    sm.state = BattleState.EXECUTE_MOVE
+    sm.reroll_pending = True
+    sm.deployed_troops = [{"name": "umg", "pos": (5, 5), "cooldowns": {1: 0}, "has_acted": False}]
+    sm.initial_moves_queue = [ATTACK]
     return sm
 
 
@@ -66,6 +59,32 @@ class BossLogicTest(unittest.TestCase):
         self.assertTrue(sm._concede(SCREEN))
         self.assertEqual(sm.clicks, ["concede", "concede"])
         self.assertTrue(sm.conceded)
+
+    def test_reroll_battle_only_concedes_and_waits(self):
+        sm = rerolling_battle()
+        sm.step()
+        sm.step()
+        self.assertEqual(sm.clicks, ["concede", "concede"])
+        self.assertEqual(sm.initial_moves_queue, [ATTACK])
+
+    def test_concedes_again_when_no_defeat_screen(self):
+        sm = rerolling_battle()
+        sm.concede_clicked_at = time.time() - state_machine.CONCEDE_RETRY_DELAY - 1
+        sm.step()
+        self.assertEqual(sm.clicks, ["concede", "concede"])
+        self.assertEqual(sm.initial_moves_queue, [ATTACK])
+
+    def test_next_reroll_concedes_immediately(self):
+        sm = rerolling_battle()
+        sm.step()
+        sm.visible = {"finish_ok"}
+        sm.step()
+        sm.visible = {"fight_button", "concede"}
+        sm.step()
+        sm.visible = BATTLE
+        sm.step()
+        self.assertEqual(sm.clicks, ["concede", "concede", "finish_ok", "fight_button", "concede", "concede"])
+        self.assertEqual(sm.reroll_count, 1)
 
 
 if __name__ == "__main__":

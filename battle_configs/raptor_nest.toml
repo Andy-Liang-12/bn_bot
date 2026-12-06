@@ -1,12 +1,6 @@
 mission_name = "raptor_nest"
 pass_button = "pass_inactive_sarin"
 check_waves = true
-initial_moves = [
-  { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },
-  { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },
-  { troop = "apex_mauler", skill = 3, target = [1076, 485], type = "coordinate" },
-  { troop = "apex_mauler", skill = 3, target = [1076, 485], type = "coordinate" },
-]
 troop_priority = ["apex_mauler", "drill", "pelican"]
 enemy_priority = ["sw_warrior"]
 
@@ -19,4 +13,14 @@ stone = 150
 
 [boss]
 template = "raptor_lord"
-on_found = "pause"
+on_found = "fight"
+
+[loop]
+times = 3
+moves = [
+  { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },
+  { troop = "apex_mauler", skill = 3, target = [1233, 408], type = "coordinate" },
+  { troop = "apex_mauler", skill = 3, target = [1076, 485], type = "coordinate" },
+  { troop = "apex_mauler", skill = 3, target = [1076, 485], type = "coordinate" },
+  { pass = 1 },
+]
