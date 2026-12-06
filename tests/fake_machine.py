@@ -48,7 +48,7 @@ def fake_machine(visible):
     sm.matcher = mock.Mock()
     sm.matcher.match_template.side_effect = lambda img, name, roi=None: match(name) if name in sm.visible else None
     sm.matcher.match_whitelist.side_effect = (
-        lambda img, names, multiple=False: [match(name) for name in names if name in sm.visible])
+        lambda img, names, multiple=False, roi=None: [match(name) for name in names if name in sm.visible])
     sm.window_capture = mock.Mock(capture=mock.Mock(return_value=SCREEN))
     sm.click_match = lambda m: sm.clicks.append(m.name)
     sm.click_coords = lambda coords, name="Coordinate": sm.clicks.append(name)

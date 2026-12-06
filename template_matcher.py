@@ -11,6 +11,16 @@ from config import TEMPLATES, get_template_path, get_template_threshold, get_tem
 logger = logging.getLogger(__name__)
 
 
+def region_to_roi(image: np.ndarray, region: Tuple[float, float, float, float]) -> Tuple[int, int, int, int]:
+    """Convert a (left, top, right, bottom) region, in fractions of the image, to an (x, y, w, h) ROI in pixels."""
+    left, top, right, bottom = region
+    if not (0 <= left < right <= 1 and 0 <= top < bottom <= 1):
+        raise ValueError(f"Region needs 0 <= left < right <= 1 and 0 <= top < bottom <= 1, got {region}")
+    h, w = image.shape[:2]
+    x, y = int(w * left), int(h * top)
+    return (x, y, int(w * right) - x, int(h * bottom) - y)
+
+
 @dataclass
 class MatchResult:
     """Result of a template match."""
@@ -250,12 +260,14 @@ class TemplateMatcher:
     
     def match_whitelist(self, 
                         screenshot: np.ndarray, 
-                        names: List[str], 
-                        multiple: bool = False) -> List[MatchResult]:
+                        names: List[str],
+                        multiple: bool = False,
+                        roi: Optional[Tuple[int, int, int, int]] = None) -> List[MatchResult]:
         """
         Only matches templates provided in the names list.
         Uses the Master Registry (TEMPLATES) for thresholds and paths.
         More efficient than match_category if we only care about a few specific templates
+        roi: Optional (x, y, w, h) bounding box to restrict search.
         """
         results = []
         # Optimization: match_multiple and match_template already convert to grayscale, but we don't want to convert multiple times 
@@ -268,11 +280,11 @@ class TemplateMatcher:
 
             if multiple:
                 # For enemies/troops where there might be more than one
-                matches = self.match_multiple(screenshot if is_template_color(name) else gray_screenshot, name)
+                matches = self.match_multiple(screenshot if is_template_color(name) else gray_screenshot, name, roi=roi)
                 results.extend(matches)
             else:
                 # For single UI elements
-                match = self.match_template(screenshot if is_template_color(name) else gray_screenshot, name)
+                match = self.match_template(screenshot if is_template_color(name) else gray_screenshot, name, roi=roi)
                 if match:
                     results.append(match)
         

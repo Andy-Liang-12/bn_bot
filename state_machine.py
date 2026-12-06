@@ -18,11 +18,11 @@ from pynput import keyboard
 from config import (
     STATE_CHECK_INTERVAL, SHORT_DELAY, 
     LONG_DELAY, CLICK_DELAY, STUCK_DETECTION_THRESHOLD,
-    SKILL_COORDS, DEFAULT_SKILL, RUN_TIMEOUT, BOSS_CHECK_FRAMES, CONCEDE_RETRY_DELAY
+    SKILL_COORDS, DEFAULT_SKILL, RUN_TIMEOUT, BOSS_CHECK_FRAMES, CONCEDE_RETRY_DELAY, ENEMY_REGION
 )
 from config_loader import load_mission_config, load_troop_data, ConfigError
 from window_capture import WindowCapture
-from template_matcher import TemplateMatcher, MatchResult
+from template_matcher import TemplateMatcher, MatchResult, region_to_roi
 
 # Constants
 pyautogui.PAUSE = 0.05
@@ -379,7 +379,7 @@ class BattleStateMachine:
             target_coords = tuple(target)
         elif target_type == "template":
             # Match for the specific enemy
-            match = self.matcher.match_template(screenshot, target)
+            match = self.matcher.match_template(screenshot, target, roi=region_to_roi(screenshot, ENEMY_REGION))
             if match:
                 target_coords = match.center
 
@@ -411,11 +411,13 @@ class BattleStateMachine:
         return True
 
     def _find_boss(self, screenshot: np.ndarray) -> Optional[MatchResult]:
-        """Look for the mission's boss, re-capturing frames back to back since enemies animate on the deploy screen."""
+        """Look for the mission's boss, re-capturing frames since enemies animate on the deploy screen."""
+        roi = region_to_roi(screenshot, ENEMY_REGION)
         for frame in range(BOSS_CHECK_FRAMES):
             if frame > 0:
+                time.sleep(SHORT_DELAY)
                 screenshot = self.window_capture.capture()
-            boss = self.matcher.match_template(screenshot, self.boss["template"])
+            boss = self.matcher.match_template(screenshot, self.boss["template"], roi=roi)
             if boss:
                 return boss
         return None
@@ -569,9 +571,10 @@ class BattleStateMachine:
                 # Identify Enemies
                 # enemies = self.matcher.match_category(screenshot, "enemies")
                 enemies = self.matcher.match_whitelist(
-                    screenshot, 
-                    self.enemy_prio, 
-                    multiple=True
+                    screenshot,
+                    self.enemy_prio,
+                    multiple=True,
+                    roi=region_to_roi(screenshot, ENEMY_REGION)
                 )
     
                 if enemies:

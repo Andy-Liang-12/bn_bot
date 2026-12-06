@@ -50,8 +50,8 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 **`EXECUTE_MOVE`**
 1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.
-2. **Openers and loop:** each battle starts with a move queue of `initial_moves` followed by `loop.moves` repeated `loop.times` times (`build_move_queue`). A `{ pass = N }` step becomes N single passes. One step is popped and executed per tick. A pass step clicks Pass and sets `awaiting_turn_start`. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found, and the next step runs on the same turn. Scripted attacks use the skill's `type` from `troops.toml`. The priority logic below runs once the queue is empty.
-3. **Priority attack:** find enemies from `enemy_priority`, take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. These attacks are clicks.
+2. **Openers and loop:** each battle starts with a move queue of `initial_moves` followed by `loop.moves` repeated `loop.times` times (`build_move_queue`). A `{ pass = N }` step becomes N single passes. One step is popped and executed per tick. A pass step clicks Pass and sets `awaiting_turn_start`. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found in the enemy search region, and the next step runs on the same turn. Scripted attacks use the skill's `type` from `troops.toml`. The priority logic below runs once the queue is empty.
+3. **Priority attack:** find enemies from `enemy_priority` in the enemy search region (see [Vision](vision.md#enemy-search-region)), take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. These attacks are clicks.
 4. If every troop has acted, click Pass and set `awaiting_turn_start`.
 5. If no enemies are found, click a random deployed troop. Selecting a troop with an anti-air attack puts a red error symbol on ground enemies, which hides them from template matching. Selecting a different troop clears the symbols.
 
@@ -75,7 +75,7 @@ The timer restarts on each counted `finish_ok`, after each concede, and on resum
 
 ## Boss hunting
 
-For a mission with a `boss` table, the deployment screen (on the last wave, if `check_waves` is set) is checked for the boss template. Enemies animate there, so up to `BOSS_CHECK_FRAMES` frames are captured and checked back to back before the boss counts as absent; each search takes about 0.3s, which spaces the frames.
+For a mission with a `boss` table, the deployment screen (on the last wave, if `check_waves` is set) is checked for the boss template. Enemies animate there, so up to `BOSS_CHECK_FRAMES` frames, `SHORT_DELAY` apart, are checked before the boss counts as absent. The first frame is the tick's screenshot; each later frame is a new capture. The boss is searched in the enemy search region (see [Vision](vision.md#enemy-search-region)), about 0.13s per frame.
 
 - **Found, `on_found = "pause"`:** the bot pauses, beeps, and leaves the battle to the user. It resets its state to `UNKNOWN`, so after `u` the next deployment screen is treated as new and checked again.
 - **Found, `on_found = "fight"`:** the bot clicks Fight and plays the battle as usual.

@@ -13,13 +13,15 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 2. **Boss hunting** (raptor_nest, `[boss]` table). On the last wave the bot looks for the boss (color template `raptor_lord`). Found: pause for the user (or fight, per `on_found`). Missing: click Fight, concede in battle, OK, re-roll. Conceding is blocked while the Fight button shows, because conceding from the deployment screen leaves the mission.
    - Tested: the pause on a live boss screen; the template on 22 boss frames (animation, two rolls, selected) and 100 normal frames; the Fight → concede → OK re-roll sequence via a scratch script, about 8s per roll, with the boss in roughly 2 of 41 rolls.
    - Not tested in-game: the bot's own re-roll loop, and resuming with `u` after a boss pause.
-   - Unverified: whether 2 back-to-back frames still catch the animating boss, and whether the 0.12s wait after a wave-arrow click lets the boss check run before the last wave has finished appearing (a missed boss is conceded silently).
+   - Unverified: whether 2 frames `SHORT_DELAY` apart still catch the animating boss, and whether the 0.12s wait after a wave-arrow click lets the boss check run before the last wave has finished appearing (a missed boss is conceded silently).
    - Observed: a concede clicked right as the battle starts sometimes doesn't register. raptor_nest rolls have 2 or 3 waves.
    - In a re-roll battle the bot only concedes and waits for the defeat screen, conceding again if it hasn't appeared within `CONCEDE_RETRY_DELAY` (2s, a guess to tune from logs). Unit-tested; not tested in-game.
    - Unverified: if only the first concede click registers, the retreat prompt stays open. If the prompt hides the Pass button, the state reads `UNKNOWN` and no retry happens. A template for the prompt would let the bot see this step.
 3. **Phase-change timeout.** Replace the run timeout as the hang failsafe with a timeout on how long the bot goes without an attack or a state change, so long battles aren't conceded but a stuck one still is.
 4. **raptor_nest can't finish a battle on its own yet.** Its `enemy_priority` has no raptor templates, so after the openers the bot finds no targets and waits.
-5. **Scripted pass and loop.** Done: `{ pass = N }` steps in `initial_moves`, and a `[loop]` table (`times`, `moves`) that runs after the openers, then hands over to priority targeting. Unit-tested; not tested in-game.
+5. **Enemy search region.** Done: the boss check, priority-target search, and scripted `template` targets only look at `ENEMY_REGION` (right 70%, top 70% of the window), about 2× faster. Unit-tested; no enemy match lost on the saved screenshots. Not tested in-game.
+   - Unverified: whether the region still covers the enemies at another window size or shape. All saved screenshots are 1942×1256.
+6. **Scripted pass and loop.** Done: `{ pass = N }` steps in `initial_moves`, and a `[loop]` table (`times`, `moves`) that runs after the openers, then hands over to priority targeting. Unit-tested; not tested in-game.
    - Unverified: a step runs on the first tick that reads `EXECUTE_MOVE`. If the game still shows the active Pass button just after an attack or a Pass click, the next step could run before the turn has ended. Openers have the same exposure and work in-game.
 
 ## To investigate before fixing

@@ -4,7 +4,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from template_matcher import TemplateMatcher
+from config import ENEMY_REGION
+from template_matcher import TemplateMatcher, region_to_roi
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # The fixtures are the window region x 700-1250, y 40-150, so the live arrow at (1140, 63) is at (440, 23).
@@ -82,6 +83,46 @@ class ColorTemplateTest(unittest.TestCase):
         image = cv2.imread(str(FIXTURES / "raptor_lord.png"))
         names = [m.name for m in self.matcher.match_whitelist(image, ["raptor_lord"], multiple=True)]
         self.assertEqual(names, ["raptor_lord"])
+
+
+def paste_boss(x, y):
+    """The Raptor Lord fixture pasted at (x, y) on an 800x600 noise image."""
+    image = np.random.default_rng(0).integers(0, 256, (600, 800, 3), np.uint8)
+    boss = cv2.imread(str(FIXTURES / "raptor_lord.png"))
+    h, w = boss.shape[:2]
+    image[y:y + h, x:x + w] = boss
+    return image
+
+
+class RegionTest(unittest.TestCase):
+    def setUp(self):
+        self.matcher = TemplateMatcher()
+
+    def test_region_to_roi(self):
+        window = np.zeros((1256, 1942, 3), np.uint8)
+        self.assertEqual(region_to_roi(window, (0.30, 0.0, 1.0, 0.70)), (582, 0, 1360, 879))
+
+    def test_enemy_region_is_valid(self):
+        region_to_roi(np.zeros((1256, 1942, 3), np.uint8), ENEMY_REGION)
+
+    def test_bad_region_raises(self):
+        window = np.zeros((100, 100, 3), np.uint8)
+        for region in [(0.5, 0.0, 0.5, 1.0), (0.0, 0.8, 1.0, 0.2), (-0.1, 0.0, 1.0, 1.0), (0.0, 0.0, 1.0, 1.5)]:
+            with self.assertRaises(ValueError):
+                region_to_roi(window, region)
+
+    def test_whitelist_ignores_enemy_outside_roi(self):
+        image = paste_boss(0, 400)
+        roi = region_to_roi(image, ENEMY_REGION)
+        self.assertEqual(len(self.matcher.match_whitelist(image, ["raptor_lord"], multiple=True)), 1)
+        self.assertEqual(self.matcher.match_whitelist(image, ["raptor_lord"], multiple=True, roi=roi), [])
+
+    def test_whitelist_roi_match_in_window_coordinates(self):
+        alone = self.matcher.match_template(cv2.imread(str(FIXTURES / "raptor_lord.png")), "raptor_lord")
+        image = paste_boss(560, 0)
+        roi = region_to_roi(image, ENEMY_REGION)
+        matches = self.matcher.match_whitelist(image, ["raptor_lord"], multiple=True, roi=roi)
+        self.assertEqual([m.location for m in matches], [(alone.location[0] + 560, alone.location[1])])
 
 
 if __name__ == "__main__":

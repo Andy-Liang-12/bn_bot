@@ -19,6 +19,7 @@ Global constants:
 - `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset` and `color` (see [Vision](vision.md#template-matching-templatematcher)).
 - `BATTLE_CONFIGS_DIR`, `TROOP_DATA_PATH`: where the config files live.
 - `CONCEDE_RETRY_DELAY`, `BOSS_CHECK_FRAMES`: boss re-roll timing (see [Boss hunting](state_machine.md#boss-hunting)).
+- `ENEMY_REGION`: where enemies are searched, as `(left, top, right, bottom)` fractions of the window (see [Vision](vision.md#enemy-search-region)).
 
 ## Loading and validation (`config_loader.py`)
 

@@ -13,7 +13,7 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 ## Template matching (`TemplateMatcher`)
 
 - Templates are loaded once, in grayscale, and cached. Screenshots are converted to grayscale before matching.
-- **Color templates:** a template registered with `"color": True` is loaded and matched in BGR instead. Use it for units that mostly differ by color: the Raptor Lord is a recolored orange raptor, and its grayscale template scores about 0.905 on orange raptors against 0.97 on the boss, while in color orange raptors score at most 0.76. Color matching takes about 2.5× as long (about 0.4s full-screen). `match_whitelist` passes color templates the BGR screenshot.
+- **Color templates:** a template registered with `"color": True` is loaded and matched in BGR instead. Use it for units that mostly differ by color: the Raptor Lord is a recolored orange raptor, and its grayscale template scores about 0.905 on orange raptors against 0.97 on the boss, while in color orange raptors score at most 0.76. Color matching takes about 2.5× as long (about 0.3s full-screen, 0.13s in the enemy search region). `match_whitelist` passes color templates the BGR screenshot.
 - **Masked templates:** a template PNG with transparent pixels is matched only on its opaque pixels, so the background behind a non-rectangular element (like the wave arrow) doesn't affect the score. Templates with no transparent pixels match the whole rectangle. Masked scores are undefined where the screenshot under the mask is a flat colour; those are set to 0, otherwise they hide real matches elsewhere.
 - Matching uses OpenCV `TM_CCOEFF_NORMED`. A match counts if its score is ≥ the template's `threshold` in `config.TEMPLATES`.
 - `MatchResult.center` is the click point: the match center plus the template's optional `click_offset`. The offset exists for sprites whose clickable tile isn't under the template.
@@ -22,9 +22,15 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 | :-- | :-- |
 | `match_template(screenshot, name, roi=None)` | Best single match, optionally limited to an `(x, y, w, h)` region |
 | `match_multiple(screenshot, name)` | All instances, de-duplicated with `cv2.groupRectangles` |
-| `match_whitelist(screenshot, names, multiple)` | Match only the given names (used for troops and enemies) |
+| `match_whitelist(screenshot, names, multiple, roi=None)` | Match only the given names (used for troops and enemies), optionally limited to a region |
 | `match_category` / `match_all_templates` | Used by the `test_matching.py` tool |
 | `draw_matches` | Annotate a screenshot for debugging |
+
+### Enemy search region
+
+Enemies are only searched in `ENEMY_REGION`: the right 70% and top 70% of the window. On the isometric board, enemies stand above the line from the window's top-left to its bottom-right corner, and our troops below it (our front row reaches a little above). Matching time grows with the area searched, so the region halves the enemy searches: the boss check, priority targets, and scripted moves with a `template` target. `region_to_roi()` turns the fractions into an `(x, y, w, h)` ROI for the screenshot's size, and `roi` slices the tick's screenshot, so no extra capture is taken. Match locations stay in window coordinates.
+
+An enemy is only found if its whole template lies inside the region. On the saved Gantas, Bigfoot, and Raptor Nest screenshots, every enemy is inside it with about 100px to spare on the left. An enemy outside the region is missed: no target for priority attacks, a boss that counts as absent and is re-rolled, and a scripted move skipped with a warning. Only the scripted move logs it. Troop discovery still searches the full window.
 
 ## Templates
 

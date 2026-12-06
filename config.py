@@ -26,7 +26,8 @@ MAX_STATE_RETRIES = 10
 STUCK_DETECTION_THRESHOLD = 20.0
 RUN_TIMEOUT = 9999.0 # Max time (s) between completed runs before conceding the battle
 CONCEDE_RETRY_DELAY = 2.0 # Wait (s) for the defeat screen after a re-roll concede before conceding again
-BOSS_CHECK_FRAMES = 2 # Frames checked back to back for the boss before deciding it's absent
+BOSS_CHECK_FRAMES = 2 # Frames checked for the boss, SHORT_DELAY apart, before deciding it's absent
+ENEMY_REGION = (0.30, 0.0, 1.0, 0.70) # Where enemies are searched: (left, top, right, bottom) as fractions of the window
 
 # Hardcoded coordinates for skill buttons at the bottom of the screen
 SKILL_COORDS = {
