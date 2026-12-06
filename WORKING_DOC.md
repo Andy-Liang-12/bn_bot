@@ -29,6 +29,7 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 
 - **ROI cache never re-scans.** Once a UI template's region is cached, `determine_state()` only searches that region. If the element moves, it stops being detected and the bot sits in `UNKNOWN`.
 - **`step()` swallows all exceptions** and retries every second. For example, a closed game window logs an error every second instead of stopping the bot.
+- **The game window must stay in front and uncovered.** Screenshots copy the screen area where the window sits, and clicks go to whatever is on top there, so a covering window gets both the screenshots and the clicks. Nothing checks which window is in front.
 - **Drag start tile can change.** Drags start from the fixed `CENTER`, but the in-game start tile occasionally changes.
 
 ## Later
@@ -36,3 +37,4 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 - Enforce the 7-day minimum package age, probably by switching from pip to uv.
 - Stuck detection: `STUCK_DETECTION_THRESHOLD`, `MAX_STATE_RETRIES`, `last_state_change`, and `find_best_match` are kept for it but not used yet. Needs design first.
 - Automatic troop deployment, to remove the manual-deploy limitation.
+- **Running without focus.** Tested in-game: Windows `PrintWindow` captures the game correctly while it is covered, but mouse messages posted or sent to the game window (`WM_LBUTTONDOWN`/`UP`) are ignored, even with the game focused, because the game (Unity) uses the real cursor position. The workable option is a brief takeover per click: remember the active window and cursor, bring the game to the front (`SetForegroundWindow` only works reliably after `AttachThreadInput` to the foreground window's thread), click with `SendInput`, then restore both. Fully hands-off use would need the game in a separate session such as a VM.
