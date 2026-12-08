@@ -14,6 +14,7 @@ The bot's "eyes": captures the game window and finds UI elements and units by te
 
 - Templates are loaded once, in grayscale, and cached. Screenshots are converted to grayscale before matching.
 - **Color templates:** a template registered with `"color": True` is loaded and matched in BGR instead. Use it for units that mostly differ by color: the Raptor Lord is a recolored orange raptor, and its grayscale template scores about 0.905 on orange raptors against 0.97 on the boss, while in color orange raptors score at most 0.76. Color matching takes about 2.5× as long (about 0.3s full-screen, 0.13s in the enemy search region). `match_whitelist` passes color templates the BGR screenshot.
+- **Shape templates:** a template registered with `"hsv_range": (low, high)` is a black-and-white shape. The screenshot is reduced to its pixels inside that HSV range, and the shape is matched against the result. Use it for a flat-colored overlay drawn over changing sprites: the drag reticle (`drag_reticle`) scores 0.75–1.00 where it shows and at most 0.19 elsewhere on the saved screenshots, in about 30ms in the enemy search region. A masked color template of the reticle scored 0.18–0.58 and took about 0.5s.
 - **Masked templates:** a template PNG with transparent pixels is matched only on its opaque pixels, so the background behind a non-rectangular element (like the wave arrow) doesn't affect the score. Templates with no transparent pixels match the whole rectangle. Masked scores are undefined where the screenshot under the mask is a flat colour; those are set to 0, otherwise they hide real matches elsewhere.
 - Matching uses OpenCV `TM_CCOEFF_NORMED`. A match counts if its score is ≥ the template's `threshold` in `config.TEMPLATES`.
 - `MatchResult.center` is the click point: the match center plus the template's optional `click_offset`. The offset exists for sprites whose clickable tile isn't under the template.
@@ -39,6 +40,6 @@ An enemy is only found if its whole template lies inside the region. On the save
 
 **Adding a template:**
 1. Run `python capture.py` and press `s` to save a window screenshot to `screenshots/`.
-2. Crop the element and save it under the right category folder. For a non-rectangular element, make the background transparent.
+2. Crop the element and save it under the right category folder. For a non-rectangular element, make the background transparent. For a shape template, save the shape white on black.
 3. Register it in `config.TEMPLATES`.
 4. Check it with `python test_matching.py`: `t` matches all templates, `m` scans for troops and enemies, and `c` prints the cursor's window-relative coordinate. Annotated results are saved to `screenshots/`.

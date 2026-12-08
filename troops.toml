@@ -26,6 +26,7 @@
 
 [apex_mauler.skills]
 1 = { cooldown = 4, type = "drag" }
+2 = { cooldown = 3, type = "drag" }
 3 = { cooldown = 5, type = "drag" }
 
 [thresher.skills]

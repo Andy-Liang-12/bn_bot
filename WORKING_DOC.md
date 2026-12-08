@@ -21,13 +21,17 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 4. **raptor_nest can't finish a battle on its own yet.** Its `enemy_priority` has no raptor templates, so after the openers the bot finds no targets and waits.
 5. **Enemy search region.** Done: the boss check, priority-target search, and scripted `template` targets only look at `ENEMY_REGION` (right 70%, top 70% of the window), about 2× faster. Unit-tested; no enemy match lost on the saved screenshots. Not tested in-game.
    - Unverified: whether the region still covers the enemies at another window size or shape. All saved screenshots are 1942×1256.
-6. **Scripted pass and loop.** Done: `{ pass = N }` steps in `initial_moves`, and a `[loop]` table (`times`, `moves`) that runs after the openers, then hands over to priority targeting. Unit-tested; not tested in-game.
+6. **Fallback moves.** Done: a mission's `fallback` list of coordinate moves runs when no `enemy_priority` template is found, then the bot passes once no fallback troop is free. Unit-tested; not tested in-game.
+   - A single tick with no matches triggers it, so a frame where enemies are briefly unmatchable (hit animations, anti-air error symbols) gets a fallback attack at a fixed tile.
+7. **Drag attacks after the front row dies.** With the front enemy row wiped out, the remaining rows move forward, and the drag reticle (the tile drag attacks start from) moves with them. Done: after selecting a drag skill, the bot takes one more screenshot, finds the reticle (`drag_reticle` shape template), and drags from it; if it isn't found, it drags from `CENTER` and logs a warning. Priority attacks now use the skill's `type` too, so drag skills drag. Unit-tested on 2 saved reticles (Raptor Nest, Bigfoot); not tested in-game.
+   - Unverified: whether the reticle is already drawn when the bot captures, 0.07–0.12s after selecting the skill. A miss shows as a warning and in the summary's reticle-miss count.
+   - Unverified: whether priority attacks with drag skills worked by clicking before. They now drag.
+8. **Scripted pass and loop.** Done: `{ pass = N }` steps in `initial_moves`, and a `[loop]` table (`times`, `moves`) that runs after the openers, then hands over to priority targeting. Unit-tested; not tested in-game.
    - Unverified: a step runs on the first tick that reads `EXECUTE_MOVE`. If the game still shows the active Pass button just after an attack or a Pass click, the next step could run before the turn has ended. Openers have the same exposure and work in-game.
 
 ## To investigate before fixing
 
 - **Skill fallback (confirmed bug):** only the first skill in `skill_priorities` is used. If it's on cooldown, the troop skips its turn instead of trying the next listed skill (e.g. heavy `[1, 2]`).
-- **Drag attacks outside openers:** priority attacks in `EXECUTE_MOVE` always click, ignoring the skill's `type` in `troops.toml`. Openers respect it. Probably unintended. Affects drag troops in `troop_priority`, e.g. `samurai` and `apex_mauler` in `gantas_iron`.
 - **Dead troops:** troops are never re-checked, to save processing, so a dead troop is still clicked. The trade-off is being reconsidered.
 
 ## Known issues
@@ -35,7 +39,6 @@ Error recovery is ongoing. The only failsafe so far is the run-timeout concede (
 - **ROI cache never re-scans.** Once a UI template's region is cached, `determine_state()` only searches that region. If the element moves, it stops being detected and the bot sits in `UNKNOWN`.
 - **`step()` swallows all exceptions** and retries every second. For example, a closed game window logs an error every second instead of stopping the bot.
 - **The game window must stay in front and uncovered.** Screenshots copy the screen area where the window sits, and clicks go to whatever is on top there, so a covering window gets both the screenshots and the clicks. Nothing checks which window is in front.
-- **Drag start tile can change.** Drags start from the fixed `CENTER`, but the in-game start tile occasionally changes.
 
 ## Later
 

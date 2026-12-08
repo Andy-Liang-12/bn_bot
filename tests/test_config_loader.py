@@ -139,6 +139,23 @@ class ConfigLoaderTest(unittest.TestCase):
         self.assert_mission_rejected(VALID_MISSION + "\n[loop]\ntimes = 1\nmoves = []\n",
                                      "loop.moves must be a non-empty list")
 
+    def test_fallback(self):
+        fallback = 'fallback = [\n  { troop = "umg", skill = 1, target = [1233, 408], type = "coordinate" },\n]\n'
+        text = VALID_MISSION.replace("troop_priority", fallback + "troop_priority", 1)
+        self.assertEqual(self.load_mission(text)["fallback"][0]["target"], [1233, 408])
+        self.assertEqual(self.load_mission(VALID_MISSION)["fallback"], [])
+        for bad, good, expected in [
+                ('target = [1233, 408], type = "coordinate"', 'target = "sw_warrior", type = "template"',
+                 "fallback[0].type must be 'coordinate'"),
+                ('{ troop = "umg", skill = 1, target = [1233, 408], type = "coordinate" }', "{ pass = 1 }",
+                 "fallback[0].type must be 'coordinate'"),
+                ('troop = "umg"', 'troop = "heavy"', "fallback[0].troop: 'heavy' is not in troop_priority"),
+                ("[1233, 408]", "[1233]", "fallback[0].target must be [x, y] integers")]:
+            with self.subTest(change=good):
+                self.assert_mission_rejected(text.replace(bad, good), expected)
+        self.assert_mission_rejected(VALID_MISSION.replace("troop_priority", "fallback = []\ntroop_priority", 1),
+                                     "fallback must be a non-empty list of moves")
+
     def test_bool_skill_id_rejected(self):
         self.assert_mission_rejected(VALID_MISSION.replace("skill = 1", "skill = true"),
                                      "must be an integer skill id")

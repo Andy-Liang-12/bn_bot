@@ -103,6 +103,8 @@ class BattleStateMachine:
         self.last_run_time = time.time() # Reset on each completed run; drives the concede timeout
         self.conceded = False # Set when we concede so the defeat screen isn't counted as a run
         self.reroll_count = 0
+        self.fallback_count = 0
+        self.reticle_miss_count = 0 # Drag attacks that started from CENTER because the reticle wasn't found
         self.reroll_pending = False # Boss missing: concede once the battle has started
         self.concede_clicked_at = None # When the re-roll concede was clicked; None until then
 
@@ -127,6 +129,7 @@ class BattleStateMachine:
         self.skill_prio = self.mission_config["skill_priorities"]
         self.check_waves = self.mission_config["check_waves"]
         self.boss = self.mission_config["boss"]
+        self.fallback_moves = self.mission_config["fallback"]
 
         logger.debug(f"Mission Config Loaded: {self.mission_config['mission_name']}")
         logger.debug(f"Troop Data Loaded: {len(self.troop_data)} units")
@@ -340,7 +343,7 @@ class BattleStateMachine:
             self.click_match(enemy)
         elif type == "drag":
             logger.debug(f"Executing drag attack for {troop_dict['name']} Skill {skill_id} on {enemy.name}")
-            self.click_and_drag(CENTER, enemy)
+            self.click_and_drag(self._find_drag_start(), enemy)
         
         # 4. Mark as acted
         troop_dict["has_acted"] = True
@@ -359,6 +362,36 @@ class BattleStateMachine:
             
         time.sleep(LONG_DELAY)
 
+    def _find_drag_start(self) -> Tuple[int, int]:
+        """Where the selected drag skill's reticle is, or CENTER if it isn't found."""
+        screenshot = self.window_capture.capture()
+        reticle = self.matcher.match_template(screenshot, "drag_reticle", roi=region_to_roi(screenshot, ENEMY_REGION))
+        if reticle:
+            return reticle.center
+        self.reticle_miss_count += 1
+        logger.warning(f"Drag reticle not found. Dragging from CENTER {CENTER}.")
+        return CENTER
+
+    def _skill_type(self, troop_name: str, skill_id: int) -> str:
+        """How the skill picks its target ("click" or "drag"), from troops.toml."""
+        return self.troop_data.get(troop_name, {}).get("skills", {}).get(skill_id, {}).get("type", "click")
+
+    def _free_troop(self, name: str, skill_id: int) -> Optional[Dict]:
+        """The first deployed troop with this name that hasn't acted and has the skill off cooldown."""
+        return next((t for t in self.deployed_troops
+                     if t["name"] == name and not t["has_acted"] and t["cooldowns"].get(skill_id, 0) == 0), None)
+
+    def _run_fallback(self, screenshot: np.ndarray, pass_button: MatchResult):
+        """No enemy template found: run the first fallback move with a free troop, or pass if none is free."""
+        move = next((m for m in self.fallback_moves if self._free_troop(m["troop"], m["skill"])), None)
+        if move is None:
+            logger.info("No targets found and no fallback troop is free. Passing the turn.")
+            self._pass_turn(pass_button)
+            return
+        self.fallback_count += 1
+        logger.warning(f"No targets found. Fallback: {move['troop']} skill {move['skill']} on {move['target']}.")
+        self._execute_hardcoded_move(move, screenshot)
+
     def _execute_hardcoded_move(self, move: Dict, screenshot: np.ndarray):
         """Executes a single move from the initial_moves_queue."""
         troop_name = move["troop"]
@@ -367,7 +400,7 @@ class BattleStateMachine:
         target_type = move["type"]
 
         # 1. Find the troop in our deployed list
-        troop = next((t for t in self.deployed_troops if t["name"] == troop_name and not t["has_acted"] and t["cooldowns"].get(skill_id, 0) == 0), None)
+        troop = self._free_troop(troop_name, skill_id)
         
         if not troop:
             logger.warning(f"Opening Move Failed: {troop_name} already acted or not found.")
@@ -386,9 +419,8 @@ class BattleStateMachine:
         # 3. Shoot
         if target_coords:
             logger.info(f"Opener: {troop_name} using Skill {skill_id} on {target}")
-            skill_info = self.troop_data.get(troop_name, {}).get("skills", {}).get(skill_id, {})
-            attack_type = skill_info.get("type", "click") # Default to click if not found
-            self.shoot(troop, MatchResult(name=str(target), location=target_coords, confidence=1.0, size=(0,0)), skill_id, type=attack_type)
+            target_match = MatchResult(name=str(target), location=target_coords, confidence=1.0, size=(0,0))
+            self.shoot(troop, target_match, skill_id, type=self._skill_type(troop_name, skill_id))
         else:
             logger.warning(f"Opener target {target} not found! Skipping move.")
 
@@ -598,7 +630,7 @@ class BattleStateMachine:
                             skill_id = prio_skills[0]
                             
                             if troop["cooldowns"].get(skill_id, 0) == 0:
-                                self.shoot(troop, best_enemy, skill_id)
+                                self.shoot(troop, best_enemy, skill_id, type=self._skill_type(troop["name"], skill_id))
                                 return # Finish step to allow state to settle
                             else:
                                 logger.debug(f"[{troop['name']}] Skill {skill_id} on cooldown, skipping...")
@@ -607,6 +639,8 @@ class BattleStateMachine:
                     # If we reach here, all troops are exhausted
                     logger.debug("All troops exhausted. Passing turn.")
                     self._pass_turn(match)
+                elif self.fallback_moves:
+                    self._run_fallback(screenshot, match)
                 else:
                     logger.debug("No enemies found. Clicked on anti-air unit?")
                     # pick a random troop, we should click a unit without an active anti-air attack quickly
@@ -664,6 +698,9 @@ class BattleStateMachine:
         print(f"Conceded Runs: {self.concede_count}")
         if self.boss:
             print(f"Boss Re-rolls: {self.reroll_count}")
+        if self.fallback_moves:
+            print(f"Fallback Attacks: {self.fallback_count}")
+        print(f"Drag Reticle Misses: {self.reticle_miss_count}")
         print(f"Elapsed Time: {hours:02d}:{minutes:02d}:{seconds:02d}")
         print(f"Average Time per Run: {duration / self.run_count:.2f} seconds" if self.run_count > 0 else "Average Time per Run: N/A")
         print("-" * 60)

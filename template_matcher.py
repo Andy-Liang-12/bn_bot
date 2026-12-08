@@ -6,7 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 import cv2
 
-from config import TEMPLATES, get_template_path, get_template_threshold, get_template_offset, is_template_color
+from config import (TEMPLATES, get_template_path, get_template_threshold, get_template_offset, is_template_color,
+                    get_template_hsv_range)
 
 logger = logging.getLogger(__name__)
 
@@ -108,12 +109,20 @@ class TemplateMatcher:
         return np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
 
     def _prepare_target(self, image: np.ndarray, name: str) -> np.ndarray:
-        """Grayscale for grayscale templates; color templates need the BGR screenshot."""
-        if not is_template_color(name):
+        """Grayscale for grayscale templates. Color and shape templates need the BGR screenshot."""
+        if not self.needs_bgr(name):
             return self._get_grayscale(image)
         if image.ndim != 3:
-            raise ValueError(f"Color template '{name}' needs a BGR screenshot, got a grayscale one")
+            raise ValueError(f"Template '{name}' needs a BGR screenshot, got a grayscale one")
+        hsv_range = get_template_hsv_range(name)
+        if hsv_range:
+            low, high = hsv_range
+            return cv2.inRange(cv2.cvtColor(image, cv2.COLOR_BGR2HSV), low, high)
         return image
+
+    @staticmethod
+    def needs_bgr(name: str) -> bool:
+        return is_template_color(name) or get_template_hsv_range(name) is not None
 
     def _get_grayscale(self, image: np.ndarray) -> np.ndarray:
         """Helper to ensure an image is grayscale."""
@@ -280,11 +289,11 @@ class TemplateMatcher:
 
             if multiple:
                 # For enemies/troops where there might be more than one
-                matches = self.match_multiple(screenshot if is_template_color(name) else gray_screenshot, name, roi=roi)
+                matches = self.match_multiple(screenshot if self.needs_bgr(name) else gray_screenshot, name, roi=roi)
                 results.extend(matches)
             else:
                 # For single UI elements
-                match = self.match_template(screenshot if is_template_color(name) else gray_screenshot, name, roi=roi)
+                match = self.match_template(screenshot if self.needs_bgr(name) else gray_screenshot, name, roi=roi)
                 if match:
                     results.append(match)
         

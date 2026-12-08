@@ -9,8 +9,8 @@ from typing import Any, Dict, List
 
 from config import TEMPLATES, SKILL_COORDS, BATTLE_CONFIGS_DIR, TROOP_DATA_PATH
 
-MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "boss", "initial_moves", "loop", "troop_priority",
-                "enemy_priority", "skill_priorities", "rewards"}
+MISSION_KEYS = {"mission_name", "pass_button", "check_waves", "boss", "initial_moves", "loop", "fallback",
+                "troop_priority", "enemy_priority", "skill_priorities", "rewards"}
 OPENER_KEYS = {"troop", "skill", "target", "type"}
 PASS_KEYS = {"pass"}
 LOOP_KEYS = {"times", "moves"}
@@ -33,6 +33,7 @@ def load_mission_config(name: str, configs_dir: Path = BATTLE_CONFIGS_DIR) -> Di
     mission.setdefault("boss", None)
     mission.setdefault("initial_moves", [])
     mission.setdefault("loop", None)
+    mission.setdefault("fallback", [])
     mission.setdefault("rewards", {})
     return mission
 
@@ -127,6 +128,8 @@ def _mission_errors(mission: Dict[str, Any]) -> List[str]:
         errors += _move_list_errors("initial_moves", openers, troop_priority)
     if "loop" in mission:
         errors += _loop_errors(mission["loop"], troop_priority)
+    if "fallback" in mission:
+        errors += _fallback_errors(mission["fallback"], troop_priority)
 
     rewards = mission.get("rewards", {})
     if not isinstance(rewards, dict):
@@ -161,6 +164,20 @@ def _loop_errors(loop: Any, troop_priority: List[str]) -> List[str]:
             errors.append("loop.moves must be a non-empty list")
         else:
             errors += _move_list_errors("loop.moves", loop["moves"], troop_priority)
+    return errors
+
+
+def _fallback_errors(fallback: Any, troop_priority: List[str]) -> List[str]:
+    if not isinstance(fallback, list) or not fallback:
+        return ["fallback must be a non-empty list of moves"]
+    errors = []
+    for i, move in enumerate(fallback):
+        where = f"fallback[{i}]"
+        # Fallback runs when no enemy template is found, so a template target would not be found either.
+        if isinstance(move, dict) and move.get("type") != "coordinate":
+            errors.append(f"{where}.type must be 'coordinate', got {move.get('type')!r}")
+            continue
+        errors += _opener_errors(where, move, troop_priority)
     return errors
 
 

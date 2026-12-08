@@ -36,6 +36,9 @@ def fake_machine(visible):
     sm.concede_count = 0
     sm.check_waves = False
     sm.boss = None
+    sm.fallback_moves = []
+    sm.fallback_count = 0
+    sm.reticle_miss_count = 0
     sm.mission_config = {"initial_moves": [], "loop": None}
     sm.troop_data = {}
     sm.initial_moves_queue = []
@@ -52,4 +55,6 @@ def fake_machine(visible):
     sm.window_capture = mock.Mock(capture=mock.Mock(return_value=SCREEN))
     sm.click_match = lambda m: sm.clicks.append(m.name)
     sm.click_coords = lambda coords, name="Coordinate": sm.clicks.append(name)
+    sm.drags = []
+    sm.click_and_drag = lambda start, m: sm.drags.append((start, m.name))
     return sm

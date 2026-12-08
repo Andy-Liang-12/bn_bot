@@ -51,6 +51,8 @@ TEMPLATES = {
     "pass_inactive_gantas": {"category": "battle", "threshold": 0.95},
     "pass_inactive_sarin": {"category": "battle", "threshold": 0.95},
     "wave_arrow": {"category": "battle", "threshold": 0.90},
+    # Binary shape of the drag-skill target reticle, matched against the screenshot's pixels in this HSV range
+    "drag_reticle": {"category": "battle", "threshold": 0.50, "hsv_range": ((100, 190, 180), (112, 255, 255))},
 
     # Troops
     "heavy": {"category": "troops", "threshold": 0.90, "click_offset": (0, 10)},
@@ -81,6 +83,7 @@ TEMPLATES = {
     "sw_warrior": {"category": "enemies", "threshold": 0.85, "click_offset": (0, 20)},
     "sw_striker": {"category": "enemies", "threshold": 0.85, "click_offset": (-30, 120)},
     "raptor_lord": {"category": "enemies", "threshold": 0.92, "color": True},
+    "prim_raptor": {"category": "enemies", "threshold": 0.92, "color": True},
 }
 
 
@@ -102,6 +105,11 @@ def get_template_threshold(name: str) -> float:
 def is_template_color(name: str) -> bool:
     """Whether a template is matched in color (for units told apart by color) instead of grayscale."""
     return TEMPLATES.get(name, {}).get("color", False)
+
+
+def get_template_hsv_range(name: str):
+    """The (low, high) HSV bounds a shape template is matched within, or None for an image template."""
+    return TEMPLATES.get(name, {}).get("hsv_range")
 
 
 def get_template_offset(name: str) -> tuple[int, int]:

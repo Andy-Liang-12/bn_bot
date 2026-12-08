@@ -115,14 +115,14 @@ Use the venv in `bn_venv/` (Windows). Copy `.env.example` to `.env` and set `MIS
 | `python test_matching.py` | Check template matches on the live window |
 | `python -m unittest discover tests` | Run the automated tests |
 
-Automated tests live in `tests/` and use the standard-library `unittest`. So far they cover config loading, masked template matching, the enemy search region, boss re-roll decisions, and the scripted move queue; image fixtures are in `tests/fixtures/`. `test_matching.py` is a manual tool.
+Automated tests live in `tests/` and use the standard-library `unittest`. So far they cover config loading, masked template matching, the enemy search region, boss re-roll decisions, the scripted move queue, fallback moves, and drag reticle detection; image fixtures are in `tests/fixtures/`. `test_matching.py` is a manual tool.
 
 ## Architecture
 
 | Part | Files | What it does | Details |
 | :-- | :-- | :-- | :-- |
 | State machine | `state_machine.py` | Decides state from templates, runs openers and priority attacks, passes turns, tracks cooldowns, counts runs, concedes stuck battles | [docs/state_machine.md](docs/state_machine.md) |
-| Vision | `window_capture.py`, `template_matcher.py`, `templates/` | Captures the window and finds UI and units by grayscale template matching | [docs/vision.md](docs/vision.md) |
+| Vision | `window_capture.py`, `template_matcher.py`, `templates/` | Captures the window and finds UI and units by template matching (grayscale, color, or color-keyed shape) | [docs/vision.md](docs/vision.md) |
 | Configuration | `config.py`, `config_loader.py`, `battle_configs/`, `troops.toml`, `.env` | Global constants and template registry; validated loading of per-mission priorities and openers and per-unit cooldowns and attack types | [docs/configuration.md](docs/configuration.md) |
 | Dev tools | `capture.py`, `test_matching.py` | Screenshot capture and template-match debugging | [docs/vision.md](docs/vision.md) |
 

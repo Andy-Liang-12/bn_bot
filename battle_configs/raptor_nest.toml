@@ -1,15 +1,18 @@
 mission_name = "raptor_nest"
 pass_button = "pass_inactive_sarin"
 check_waves = true
-troop_priority = ["apex_mauler", "drill", "pelican"]
-enemy_priority = ["sw_warrior"]
+troop_priority = ["apex_mauler", "heavy"]
+enemy_priority = ["raptor_lord", "prim_raptor"]
+
+fallback = [
+  { troop = "heavy", skill = 1, target = [1076, 485], type = "coordinate" },
+]
 
 [skill_priorities]
-heavy = [1, 2]
+"apex_mauler" = [3, 2]
 
 [rewards]
-gold = 2430
-stone = 150
+sp = 10000
 
 [boss]
 template = "raptor_lord"

@@ -51,9 +51,10 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 **`EXECUTE_MOVE`**
 1. **Troop discovery** runs on the first `EXECUTE_MOVE` of the bot session. It matches `troop_priority` templates (multiple instances allowed) and stores each unit's position. It does not run again for later battles, which relies on the deployment staying the same. If you redeploy, restart the bot. Troops that die aren't removed from the list; the bot skips the check to save processing.
 2. **Openers and loop:** each battle starts with a move queue of `initial_moves` followed by `loop.moves` repeated `loop.times` times (`build_move_queue`). A `{ pass = N }` step becomes N single passes. One step is popped and executed per tick. A pass step clicks Pass and sets `awaiting_turn_start`. A move is dropped with a warning if no matching troop is free (not acted, skill off cooldown) or the target template isn't found in the enemy search region, and the next step runs on the same turn. Scripted attacks use the skill's `type` from `troops.toml`. The priority logic below runs once the queue is empty.
-3. **Priority attack:** find enemies from `enemy_priority` in the enemy search region (see [Vision](vision.md#enemy-search-region)), take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. These attacks are clicks.
+3. **Priority attack:** find enemies from `enemy_priority` in the enemy search region (see [Vision](vision.md#enemy-search-region)), take the highest-priority one present, then walk troops in `troop_priority` order. The first troop that hasn't acted uses the first skill in its `skill_priorities` entry. If that skill is on cooldown, the troop is marked as acted for the turn. The attack clicks or drags per the skill's `type` in `troops.toml`.
 4. If every troop has acted, click Pass and set `awaiting_turn_start`.
-5. If no enemies are found, click a random deployed troop. Selecting a troop with an anti-air attack puts a red error symbol on ground enemies, which hides them from template matching. Selecting a different troop clears the symbols.
+5. If no enemies are found and the mission has a `fallback`, run the first fallback move whose troop is free (not acted, skill off cooldown); if none is free, click Pass. Each fallback attack logs a warning and counts toward the summary's fallback total. No enemies found usually means a template is missing or the enemies have moved off the expected tiles.
+6. If no enemies are found and there is no `fallback`, click a random deployed troop. Selecting a troop with an anti-air attack puts a red error symbol on ground enemies, which hides them from template matching. Selecting a different troop clears the symbols.
 
 **`POST_BATTLE`** — after each battle the game shows two OK buttons in turn (`finish_ok` and `sp_ok`), and each is clicked when it appears. `finish_ok` increments `run_count` and restarts the run timer, unless the battle was conceded.
 
@@ -63,7 +64,7 @@ Exceptions inside `step()` are logged and swallowed, followed by a 1s sleep, and
 
 1. Click the troop's stored position.
 2. If the skill isn't `DEFAULT_SKILL`, click its button from `SKILL_COORDS`.
-3. Target with a click on the enemy, or a drag from `CENTER` to the enemy. In-game, drag attacks start from a fixed tile, and `CENTER` is that tile. Drags use `pydirectinput`; clicks use `pyautogui`.
+3. Target with a click on the enemy, or a drag from the skill's reticle to the enemy. Selecting a drag skill shows a blue reticle on an enemy tile, and the drag has to start there. The tile moves forward when the front enemy row dies, so the bot takes a new screenshot and finds the reticle (`drag_reticle`) in the enemy search region. If it isn't found, the drag starts from the fixed `CENTER`, with a warning, and counts as a reticle miss in the summary. Drags use `pydirectinput`; clicks use `pyautogui`.
 
 Clicks get a random ±5px offset.
 
@@ -83,4 +84,4 @@ For a mission with a `boss` table, the deployment screen (on the last wave, if `
 
 ## Session summary
 
-Printed on exit: total runs, conceded runs, boss re-rolls (missions with a `boss`), elapsed time, average time per run, and rewards (mission `rewards` × `run_count`).
+Printed on exit: total runs, conceded runs, boss re-rolls (missions with a `boss`), fallback attacks (missions with a `fallback`), drag reticle misses, elapsed time, average time per run, and rewards (mission `rewards` × `run_count`).

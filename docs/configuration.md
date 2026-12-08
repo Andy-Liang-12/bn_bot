@@ -16,7 +16,7 @@ Global constants:
 - Paths, window title, match-threshold bounds.
 - Timing: `CLICK_DELAY` (mouse hold), `SHORT_DELAY`, `LONG_DELAY`, `STATE_CHECK_INTERVAL` (loop tick), `RUN_TIMEOUT` (concede failsafe).
 - `SKILL_COORDS`: window-relative skill buttons, keyed by integer skill id. `DEFAULT_SKILL` is the skill already selected when a troop is clicked, so it needs no button click.
-- `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset` and `color` (see [Vision](vision.md#template-matching-templatematcher)).
+- `TEMPLATES`: the template registry. Each entry has a `category` and `threshold`, and optionally a `click_offset`, `color`, or `hsv_range` (see [Vision](vision.md#template-matching-templatematcher)).
 - `BATTLE_CONFIGS_DIR`, `TROOP_DATA_PATH`: where the config files live.
 - `CONCEDE_RETRY_DELAY`, `BOSS_CHECK_FRAMES`: boss re-roll timing (see [Boss hunting](state_machine.md#boss-hunting)).
 - `ENEMY_REGION`: where enemies are searched, as `(left, top, right, bottom)` fractions of the window (see [Vision](vision.md#enemy-search-region)).
@@ -47,6 +47,7 @@ Tests: `python -m unittest discover tests`.
 | `boss` | no | `[boss]` table: `template` (an `enemies` template) and `on_found` (`"pause"` or `"fight"`). The bot re-rolls the mission until the boss shows on the deployment screen, then pauses for the user or fights. See [Boss hunting](state_machine.md#boss-hunting). |
 | `initial_moves` | no (default `[]`) | Opener list, run once per battle. Each step is a move, `{ troop, skill, target, type }`, or a pass, `{ pass = N }` (pass N turns). `type` is `"template"` (target is an `enemies` template name) or `"coordinate"` (target is `[x, y]` integers). |
 | `loop` | no | `[loop]` table: `times` (positive integer) and `moves` (non-empty list of steps in the `initial_moves` format). After the openers, `moves` runs `times` times in a row, then the priority logic takes over. |
+| `fallback` | no (default `[]`) | Moves in the `initial_moves` format, `type = "coordinate"` only. Used when no `enemy_priority` template is found: see [`EXECUTE_MOVE`](state_machine.md). Being a top-level list, it goes above the first `[table]` in the file. |
 | `troop_priority` | yes, non-empty | Troop templates, in the order troops act. Also the discovery whitelist. |
 | `enemy_priority` | yes, non-empty | Enemy templates, in the order they're targeted |
 | `skill_priorities` | yes, non-empty | `[skill_priorities]` table of `troop = [1, ...]`. Defaults to `[DEFAULT_SKILL]` for unlisted troops. |
